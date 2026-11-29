@@ -65,7 +65,7 @@ jobs:
           TAG="${GITHUB_REF_NAME:-manual-${GITHUB_SHA::7}}"
           if [ -f app/build/outputs/apk/release/app-release.apk ]; then
             cp app/build/outputs/apk/release/app-release.apk "union-${TAG}-android-release.apk"
-            # Stable name for https://github.com/OriginLabs1/Union-project/releases/latest/download/union-android-release.apk
+            # Stable asset name; prereleases require the direct tag URL used on the site.
             cp app/build/outputs/apk/release/app-release.apk union-android-release.apk
           fi
           cp app/build/outputs/apk/debug/app-debug.apk "union-${TAG}-android-debug.apk"
