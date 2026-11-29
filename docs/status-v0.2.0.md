@@ -18,6 +18,7 @@
 - Conservative device-memory budget gate is implemented and tested for 4 GB/low-memory cases; it does **not** imply a working local runtime.
 - Identity/keyring consistency validation is implemented and tested; mismatched identities are rejected.
 - `:app:compileDebugKotlin`: **BUILD SUCCESSFUL** on the current tree.
+- `:app:assembleRelease`: **BUILD SUCCESSFUL** with release signing; `apksigner verify` confirms V2 signature from the `union_upload` key.
 - UniFFI Kotlin bindings regenerated from the current Rust library and checked in.
 
 ## Implemented / compile-verified (device verification pending)
@@ -35,9 +36,10 @@
 
 - GPUI Kit Android GPU spike: **Unknown**.
 - bitnet.cpp on-device runtime: **Unavailable**. llama.cpp BYO-GGUF import/SHA-256 gate/activation/chat/removal is **Implemented / Experimental** using `dev.ffmpegkit-maintained:llama-android:0.1.1` (MIT, llama.cpp `b9878`, arm64-v8a). It is not device-verified in CI.
-- UniFFI Rust↔Kotlin round-trip on an Android 8+ device/emulator: **Runtime verification pending** (compile/link path only).
+- UniFFI Rust↔Kotlin round-trip on an Android 8+ device/emulator: **Runtime verification pending** (compile/link path only; no `adb` device is exposed in this environment).
 - Full v0.1.0 domain semantic restore (rooms, courses, experiences, events, pages) beyond records/identity/keyring: **Partial**.
-- Signed production APK, Play/F-Droid submission, device matrix, P2P/Hyper/Pear distribution: **Incomplete / Unavailable**.
+- Signed release APK pipeline: **Implemented** with a generated upload key stored outside the repo and GitHub Actions secrets for CI release signing. It is release-signed but not store-verified; the signing key must be preserved for updates.
+- Play/F-Droid submission, device matrix, P2P/Hyper/Pear distribution: **Incomplete / Unavailable**.
 
 ## Unavailable / not claimed
 
