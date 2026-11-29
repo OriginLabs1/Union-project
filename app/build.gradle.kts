@@ -60,6 +60,9 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.navigation:navigation-compose:2.9.0")
     implementation("net.java.dev.jna:jna:5.14.0@aar")
+    // Real on-device llama.cpp runtime (MIT, llama.cpp b9878, arm64-v8a).
+    // https://github.com/ffmpegkit-maintained/llama-android
+    implementation("dev.ffmpegkit-maintained:llama-android:0.1.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
 
     testImplementation("junit:junit:4.13.2")

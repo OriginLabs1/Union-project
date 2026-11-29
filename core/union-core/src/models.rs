@@ -119,15 +119,32 @@ pub fn default_catalog() -> Vec<ModelProfile> {
             provider_name: "Local runtime".to_string(),
             provider_kind: ProviderKind::Local,
             runtime: ModelRuntime::LlamaCpp,
-            lifecycle: LifecycleState::Unavailable,
-            evidence: EvidenceStatus::Unavailable,
+            lifecycle: LifecycleState::Catalog,
+            evidence: EvidenceStatus::Experimental,
             capabilities: ModelCapabilities {
                 chat: true, streaming: false, tools: false, vision: false, local: true, offline: true,
             },
             privacy: ModelPrivacy {
                 sends_user_text: false,
                 destination: "device".to_string(),
-                disclosure: "Local runtime not integrated in this build. No fake download/install.".to_string(),
+                disclosure: "Runs entirely on device. Requires a user-supplied GGUF file on arm64-v8a. Device inference is not yet verified in CI.".to_string(),
+            },
+        },
+        ModelProfile {
+            id: "local.bitnet-cpp".to_string(),
+            name: "Local ternary model (BitNet.cpp)".to_string(),
+            provider_name: "Local runtime".to_string(),
+            provider_kind: ProviderKind::Local,
+            runtime: ModelRuntime::BitnetCpp,
+            lifecycle: LifecycleState::Unavailable,
+            evidence: EvidenceStatus::Unavailable,
+            capabilities: ModelCapabilities {
+                chat: false, streaming: false, tools: false, vision: false, local: true, offline: true,
+            },
+            privacy: ModelPrivacy {
+                sends_user_text: false,
+                destination: "device".to_string(),
+                disclosure: "BitNet.cpp runtime is not integrated in this build. No fake compatibility claim.".to_string(),
             },
         },
     ]
@@ -153,14 +170,17 @@ mod tests {
         assert_eq!(guide.evidence, EvidenceStatus::Implemented);
         assert!(can_activate(guide));
         let local = catalog.iter().find(|p| p.id == "local.llama-cpp").unwrap();
-        assert_eq!(local.evidence, EvidenceStatus::Unavailable);
-        assert!(!can_activate(local));
+        assert_eq!(local.evidence, EvidenceStatus::Experimental);
+        assert!(can_activate(local));
+        let bitnet = catalog.iter().find(|p| p.id == "local.bitnet-cpp").unwrap();
+        assert_eq!(bitnet.evidence, EvidenceStatus::Unavailable);
+        assert!(!can_activate(bitnet));
     }
 
     #[test]
     fn catalog_json_roundtrip() {
         let json = catalog_json();
         let parsed: Vec<ModelProfile> = serde_json::from_str(&json).unwrap();
-        assert_eq!(parsed.len(), 3);
+        assert_eq!(parsed.len(), 4);
     }
 }

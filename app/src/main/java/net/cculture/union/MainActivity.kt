@@ -1,5 +1,6 @@
 package net.cculture.union
 
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -28,6 +29,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -134,7 +138,7 @@ fun StatusCard(models: List<ModelUi>, native: Boolean) {
             StatusRow("Lifecycle contract", if (lifecycle) "Rust transitions valid" else "Not verified", if (lifecycle) Color(0xFF8CE0B0) else Color(0xFFFF9BAA))
             StatusRow("Device budget gate", budget, if (budget.startsWith("Budget OK")) Color(0xFFF4C77A) else Color(0xFFFF9BAA))
             StatusRow("Agent loop", if (agentContract) "Rust contract valid · execution unavailable" else "Not verified", if (agentContract) Color(0xFF8CE0B0) else Color(0xFFFF9BAA))
-            StatusRow("Local inference", "Unavailable", Color(0xFFFF9BAA))
+            StatusRow("Local inference", "llama.cpp experimental · BitNet unavailable", Color(0xFFF4C77A))
         }
     }
 }
@@ -176,6 +180,19 @@ fun AiScreen(models: List<ModelUi>) {
     val db = remember { UnionDatabase(ctx) }
     var messages by remember { mutableStateOf(db.listMessages()) } // role,text
     var provenance by remember { mutableStateOf(ProvenanceLedger.recent(ctx)) }
+    var localState by remember { mutableStateOf(LocalModelStore.load(ctx)) }
+    var expectedSha by remember { mutableStateOf(localState.expectedSha256) }
+    var localStatus by remember {
+        mutableStateOf(
+            when {
+                LocalModelStore.modelFile(ctx).exists() && localState.installed -> "Installed"
+                LocalModelStore.modelFile(ctx).exists() -> "Acquired — verify before install"
+                else -> "No GGUF imported"
+            }
+        )
+    }
+    var localBusy by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     val active = models.find { it.id == selected }
 
     fun appendMessage(role: String, text: String, modelId: String? = null) {
@@ -188,6 +205,79 @@ fun AiScreen(models: List<ModelUi>) {
         provenance = ProvenanceLedger.recent(ctx)
     }
 
+    fun localGate(): JSONObject = runCatching { JSONObject(DeviceBudget.gateJson(ctx)) }.getOrElse { JSONObject() }
+
+    fun verifyAndInstallLocal() {
+        val state = LocalModelStore.load(ctx)
+        val sha = state.sha256
+        if (sha == null || !LocalModelStore.modelFile(ctx).exists()) {
+            localStatus = "Import a GGUF file first."
+            return
+        }
+        val expected = expectedSha.trim().lowercase()
+        if (expected.isNotBlank() && expected != sha) {
+            localStatus = "SHA-256 mismatch — install blocked."
+            addProvenance("local_verify_failed", "Supplied SHA-256 did not match imported GGUF.", "local.llama-cpp", "experimental")
+            return
+        }
+        if (!Build.SUPPORTED_ABIS.contains("arm64-v8a")) {
+            localStatus = "Blocked — this build's llama.cpp runtime requires arm64-v8a."
+            addProvenance("local_abi_blocked", "Device ABI does not include arm64-v8a.", "local.llama-cpp", "experimental")
+            return
+        }
+        val gate = localGate()
+        if (!gate.optBoolean("allowed")) {
+            val reason = gate.optString("reason", "Rust gate unavailable")
+            localStatus = "Blocked — $reason"
+            addProvenance("local_budget_blocked", reason, "local.llama-cpp", "experimental")
+            return
+        }
+        addProvenance(
+            "local_verified",
+            if (expected.isBlank()) "SHA-256 computed ($sha); no trusted expected value was supplied." else "SHA-256 matched the user-supplied expected value.",
+            "local.llama-cpp",
+            "experimental",
+        )
+        scope.launch {
+            localBusy = true
+            val result = LocalLlamaEngine.load(
+                LocalModelStore.modelFile(ctx).absolutePath,
+                gate.optLong("max_model_bytes"),
+            )
+            if (result.isSuccess) {
+                val installed = state.copy(expectedSha256 = expected, installed = true)
+                LocalModelStore.save(ctx, installed)
+                localState = installed
+                localStatus = "Installed + activated — ${result.getOrNull()}"
+                selected = "local.llama-cpp"
+                ModelStore.save(ctx, ActiveModel("local.llama-cpp", null))
+                addProvenance("local_activated", "llama.cpp model loaded on device; ${result.getOrNull()}", "local.llama-cpp", "experimental")
+            } else {
+                localStatus = "Load failed — ${result.exceptionOrNull()?.message}"
+                addProvenance("local_load_failed", result.exceptionOrNull()?.message ?: "Unknown load error", "local.llama-cpp", "experimental")
+            }
+            localBusy = false
+        }
+    }
+
+    fun removeLocal() {
+        scope.launch {
+            localBusy = true
+            LocalLlamaEngine.release()
+            LocalModelStore.clear(ctx)
+            localState = LocalModelStore.load(ctx)
+            expectedSha = ""
+            localStatus = "Removed"
+            if (selected == "local.llama-cpp") {
+                val fallback = "union.on-device-guide"
+                selected = fallback
+                ModelStore.save(ctx, ActiveModel(fallback, null))
+            }
+            addProvenance("local_removed", "Local GGUF removed and native model released.", "local.llama-cpp", "experimental")
+            localBusy = false
+        }
+    }
+
     fun saveRemoteConfig() {
         RemoteModelConfigStore.save(ctx, RemoteConfig(endpoint.trim(), remoteModel.trim(), remoteStored.consented))
         SecretVault.saveRemoteKey(ctx, apiKey)
@@ -195,6 +285,10 @@ fun AiScreen(models: List<ModelUi>) {
 
     fun activate(model: ModelUi) {
         if (!model.available) return
+        if (model.id == "local.llama-cpp") {
+            verifyAndInstallLocal()
+            return
+        }
         if (model.id == "remote.openai-compatible") {
             RemoteModelClient.validateEndpoint(endpoint)?.let { error ->
                 addProvenance("activation_blocked", error, model.id, model.evidence)
@@ -250,6 +344,34 @@ fun AiScreen(models: List<ModelUi>) {
             addProvenance("pre_send_disclosure", "Disclosure shown for one message (chars=${text.length}) to ${endpoint.trim()} using ${remoteModel.trim()}; no data sent yet.", m.id, m.evidence)
             return
         }
+        if (m.id == "local.llama-cpp") {
+            val file = LocalModelStore.modelFile(ctx)
+            if (!LocalLlamaEngine.isLoaded(file.absolutePath)) {
+                appendMessage("assistant", "Local model is not active. Import, verify, and install a GGUF file first. No data left the device.", m.id)
+                addProvenance("local_send_blocked", "No loaded local model; no data sent.", m.id, m.evidence)
+                return
+            }
+            appendMessage("user", text, m.id)
+            localBusy = true
+            scope.launch {
+                val result = LocalLlamaEngine.complete(text)
+                if (result.isSuccess) {
+                    val completion = result.getOrNull()!!
+                    appendMessage("assistant", completion.text, m.id)
+                    addProvenance(
+                        "local_response",
+                        "On-device llama.cpp response (${completion.tokensGenerated} tokens, ${"%.1f".format(completion.tokensPerSecond)} tok/s)",
+                        m.id,
+                        m.evidence,
+                    )
+                } else {
+                    appendMessage("assistant", "Local inference failed: ${result.exceptionOrNull()?.message}", m.id)
+                    addProvenance("local_inference_error", result.exceptionOrNull()?.message ?: "Unknown error", m.id, m.evidence)
+                }
+                localBusy = false
+            }
+            return
+        }
         val reply = if (m.id == "union.on-device-guide") {
             "Union Guide (on-device, deterministic): I can help plan v0.2.0 work. No network used. You asked: ${text.take(120)}"
         } else {
@@ -258,6 +380,49 @@ fun AiScreen(models: List<ModelUi>) {
         appendMessage("user", text, m.id)
         appendMessage("assistant", reply, m.id)
         addProvenance("response", if (m.id=="union.on-device-guide") "Local deterministic response" else "Blocked unavailable model", m.id, m.evidence)
+    }
+
+    val localPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            localBusy = true
+            runCatching { withContext(Dispatchers.IO) { LocalModelStore.import(ctx, uri) } }
+                .onSuccess { imported ->
+                    localState = imported
+                    expectedSha = imported.expectedSha256
+                    localStatus = "Acquired ${imported.name ?: "GGUF"} (${imported.sizeBytes / (1024 * 1024)} MB) — verify before install"
+                    addProvenance(
+                        "local_acquired",
+                        "Imported ${imported.sizeBytes} bytes; SHA-256 ${imported.sha256 ?: "unknown"}",
+                        "local.llama-cpp",
+                        "experimental",
+                    )
+                }
+                .onFailure { localStatus = "Import failed — ${it.message}" }
+            localBusy = false
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        val s = LocalModelStore.load(ctx)
+        if (s.installed && stored?.id == "local.llama-cpp" && LocalModelStore.modelFile(ctx).exists()) {
+            if (!Build.SUPPORTED_ABIS.contains("arm64-v8a")) {
+                localStatus = "Installed but blocked — arm64-v8a required."
+            } else {
+                val gate = localGate()
+                if (!gate.optBoolean("allowed")) {
+                    localStatus = "Installed but blocked — ${gate.optString("reason")}"
+                } else {
+                    localBusy = true
+                    val result = LocalLlamaEngine.load(
+                        LocalModelStore.modelFile(ctx).absolutePath,
+                        gate.optLong("max_model_bytes"),
+                    )
+                    localStatus = if (result.isSuccess) "Restored — ${result.getOrNull()}" else "Restore failed — ${result.exceptionOrNull()?.message}"
+                    localBusy = false
+                }
+            }
+        }
     }
 
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 20.dp), contentPadding = PaddingValues(top = 24.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -288,8 +453,35 @@ fun AiScreen(models: List<ModelUi>) {
                             onApiKey = { apiKey = it }
                         )
                     }
-                    Button(onClick = { activate(model) }, enabled = model.available, modifier = Modifier.fillMaxWidth()) {
-                        Text(if (!model.available) "Unavailable" else if (selected == model.id) "Active" else "Activate")
+                    if (model.id == "local.llama-cpp") {
+                        Text("Bring your own GGUF · CPU/NEON · arm64-v8a · no network", fontSize = 12.sp, color = Color(0xFFF4C77A))
+                        Text(localStatus, fontSize = 13.sp)
+                        localState.sha256?.let { Text("SHA-256: ${it.take(24)}…", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                        OutlinedTextField(
+                            value = expectedSha,
+                            onValueChange = { expectedSha = it },
+                            label = { Text("Expected SHA-256 (optional)") },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = { localPicker.launch(arrayOf("*/*")) }, enabled = !localBusy, modifier = Modifier.weight(1f)) { Text("Import GGUF") }
+                            OutlinedButton(onClick = { verifyAndInstallLocal() }, enabled = localState.sha256 != null && !localBusy, modifier = Modifier.weight(1f)) { Text("Verify + install") }
+                            OutlinedButton(onClick = { removeLocal() }, enabled = localState.sha256 != null && !localBusy, modifier = Modifier.weight(1f)) { Text("Remove") }
+                        }
+                        if (localBusy) CircularProgressIndicator(Modifier.height(20.dp))
+                    }
+                    Button(
+                        onClick = { activate(model) },
+                        enabled = model.available && (model.id != "local.llama-cpp" || localState.installed),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            if (!model.available) "Unavailable"
+                            else if (model.id == "local.llama-cpp" && !localState.installed) "Install first"
+                            else if (selected == model.id) "Active"
+                            else "Activate"
+                        )
                     }
                 }
             }
@@ -304,7 +496,7 @@ fun AiScreen(models: List<ModelUi>) {
                         Text("${role.uppercase()}: $text", fontSize = 13.sp, color = if (role=="user") MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     OutlinedTextField(value = chatInput, onValueChange = { chatInput = it }, label = { Text("Message") }, modifier = Modifier.fillMaxWidth())
-                    Button(onClick = { send() }, enabled = active != null, modifier = Modifier.fillMaxWidth()) { Text("Send") }
+                    Button(onClick = { send() }, enabled = active != null && !localBusy, modifier = Modifier.fillMaxWidth()) { Text(if (localBusy) "Working…" else "Send") }
                 }
             }
         }

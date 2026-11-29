@@ -16,10 +16,12 @@ object DeviceBudget {
             .toString()
     }
 
+    fun gateJson(ctx: Context): String = UnionCoreBridge.inferenceGateJson(budgetJson(ctx))
+
     fun describe(ctx: Context): String {
-        val gate = runCatching { JSONObject(UnionCoreBridge.inferenceGateJson(budgetJson(ctx))) }.getOrElse { JSONObject() }
+        val gate = runCatching { JSONObject(gateJson(ctx)) }.getOrElse { JSONObject() }
         val allowed = gate.optBoolean("allowed")
         val reason = gate.optString("reason", "Rust gate unavailable")
-        return if (allowed) "Budget OK · runtime unavailable · $reason" else "Budget blocked · $reason"
+        return if (allowed) "Budget OK · local runtime integrated · $reason" else "Budget blocked · $reason"
     }
 }

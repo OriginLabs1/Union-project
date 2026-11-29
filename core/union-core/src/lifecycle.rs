@@ -83,7 +83,7 @@ mod tests {
 
     #[test]
     fn unavailable_model_cannot_progress() {
-        let d = decide("local.llama-cpp", &LifecycleState::Unavailable, &LifecycleAction::Install);
+        let d = decide("local.bitnet-cpp", &LifecycleState::Unavailable, &LifecycleAction::Install);
         assert!(!d.allowed);
     }
 

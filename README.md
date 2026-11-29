@@ -16,6 +16,8 @@ This repository is the v0.2.0 rebuild target. The v0.1.0 web/PWA baseline lives 
 
 Status labels used in docs: **Constitutional / Required / Implemented / Verified / Experimental / Unavailable / Unknown**.
 
+The current debug pre-release includes llama.cpp GGUF inference as **Experimental** on arm64-v8a (Maven Central `dev.ffmpegkit-maintained:llama-android:0.1.1`, MIT). It is not yet device-verified; BitNet.cpp remains Unavailable.
+
 ## Docs
 
 - [`docs/blueprint-v0.2.0-mobile.md`](docs/blueprint-v0.2.0-mobile.md) — canonical v0.2.0 mobile blueprint

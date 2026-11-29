@@ -70,4 +70,6 @@ jobs:
 
             Verified by Rust tests: truthful catalog and lifecycle/agent-loop contracts, conservative device-memory gate, identity/keyring consistency validation. Compile-verified: Compose shell, SQLite records/provenance, Keystore-encrypted identity/keyring/API key, v0.1.0 backup import, explicit per-message external-send consent, basic OpenAI-compatible HTTP transport.
 
-            No account, mandatory server, or relay/Cloudflare relay dependency. Local llama.cpp/BitNet inference, UniFFI device round-trip verification, P2P/Hyper distribution, signed production release, and real-money economy are unavailable or pending — not claimed.
+            Also included: real on-device llama.cpp GGUF inference (arm64-v8a, CPU/NEON, MIT b9878 AAR) with import, SHA-256 check, Rust memory gate, activation, chat, and removal. It is Experimental until a device run passes.
+
+            No account, mandatory server, or relay/Cloudflare relay dependency. BitNet.cpp, UniFFI device round-trip verification, P2P/Hyper distribution, signed production release, and real-money economy are unavailable or pending — not claimed.
