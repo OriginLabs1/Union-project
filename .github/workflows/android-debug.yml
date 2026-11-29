@@ -44,11 +44,6 @@ jobs:
           cargo build -p union-core --release
           cargo run -p union-core --features uniffi/cli --bin uniffi-bindgen generate --library target/release/libunion_core.so --language kotlin --out-dir app/src/main/java
 
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: 9.9.2
-
       - name: Assemble debug APK
         run: gradle :app:assembleDebug --stacktrace
 
