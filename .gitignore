@@ -24,3 +24,4 @@ target/
 # Generated
 dist/
 .tmp/
+.wrangler/

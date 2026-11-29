@@ -16,7 +16,9 @@ This repository is the v0.2.0 rebuild target. The v0.1.0 web/PWA baseline lives 
 
 Status labels used in docs: **Constitutional / Required / Implemented / Verified / Experimental / Unavailable / Unknown**.
 
-The current debug pre-release includes llama.cpp GGUF inference as **Experimental** on arm64-v8a (Maven Central `dev.ffmpegkit-maintained:llama-android:0.1.1`, MIT). It is not yet device-verified; BitNet.cpp remains Unavailable.
+The current signed, downloadable build is [`v0.2.0-alpha.7`](https://github.com/OriginLabs1/Union-project/releases/tag/v0.2.0-alpha.7). Its stable asset is `union-android-release.apk` (SHA-256 `b07c4ca885e37deaa54460876e9282514d6e8d9305405cb3e08972253748ccda`), verified with APK Signature Scheme v2 using the `union_upload` key. It is not store-verified and no Android device run has been performed here.
+
+Local llama.cpp GGUF inference, iroh peer-to-peer record sync, and test-mode Stripe/Flutterwave payments are included but remain **Experimental / test-mode-only** until real device or processor verification. BitNet.cpp and live-money payments remain Unavailable.
 
 ## Docs
 

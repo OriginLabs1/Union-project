@@ -9,9 +9,18 @@
 - GPUI Kit remains the primary UI target. The **Compose + Kotlin + Rust core via UniFFI** fallback is active because the Android GPUI spike is **Unknown** (`docs/spike-gate-v0.2.0.md`).
 - `union-core` is binding; shells and adapters are replaceable.
 
+## Current downloadable build
+
+- [`v0.2.0-alpha.7`](https://github.com/OriginLabs1/Union-project/releases/tag/v0.2.0-alpha.7), asset `union-android-release.apk`.
+- SHA-256: `b07c4ca885e37deaa54460876e9282514d6e8d9305405cb3e08972253748ccda`.
+- Manifest: `versionCode 7`, `versionName 0.2.0-alpha.7`, `minSdk 26`, `targetSdk 36`.
+- `apksigner verify --print-certs`: V2 signature valid; signer certificate SHA-256 `a282a1f77d8ad70e33350a24a19a3644d612dcc8315d7b2cbda1cf6a4db3e584`.
+- CI: CI, Android Debug, and Release Android all succeeded for commit `1e1aefe`.
+- This is a direct-install APK, not a store-verified release. No device runtime verification has been performed in this environment.
+
 ## Verified
 
-- `cargo test -p union-core`: **11 passed, 0 failed**.
+- `cargo test -p union-core`: **12 passed, 0 failed** (including P2P transport contract error path).
 - Truthful model catalog/status exports; unavailable models cannot be activated (`can_activate_model`).
 - P2 agent-loop contract is enforced as `Intent → Plan → Authorization → Execute → Verify → Persist → Provenance → Result` with tests; execution engine is not claimed.
 - Model lifecycle contract enforces `Discover → Acquire → Verify → Install → Activate → Use → Remove`; invalid transitions and unavailable models are rejected in core tests.
