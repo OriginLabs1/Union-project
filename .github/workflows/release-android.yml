@@ -105,6 +105,6 @@ jobs:
 
             Also included: real on-device llama.cpp GGUF inference (arm64-v8a, CPU/NEON, MIT b9878 AAR) with import, SHA-256 check, Rust memory gate, activation, chat, and removal. It is Experimental until a device run passes.
 
-            Also included: experimental peer-to-peer record sync using iroh (QUIC + TLS, direct addresses, no mandatory relay) with explicit ticket exchange and provenance.
+            Also included: experimental peer-to-peer record sync using iroh (QUIC + TLS, direct addresses, no mandatory relay) with explicit ticket exchange and provenance; and test-mode-only Stripe/Flutterwave payment calls with Keystore-encrypted keys (live keys rejected).
 
-            No account, mandatory server, or relay/Cloudflare relay dependency. BitNet.cpp, UniFFI device round-trip verification, Hyper/HyperDHT specifically, store submission/device matrix, and real-money economy are unavailable or pending — not claimed.
+            No account, mandatory server, or relay/Cloudflare relay dependency. BitNet.cpp, UniFFI device round-trip verification, Hyper/HyperDHT specifically, store submission/device matrix, and live-money payments are unavailable or pending — not claimed.

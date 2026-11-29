@@ -575,6 +575,14 @@ fun YouScreen() {
     var peerTicket by remember { mutableStateOf("") }
     var p2pPayload by remember { mutableStateOf("") }
     var p2pBusy by remember { mutableStateOf(false) }
+    var payProcessor by remember { mutableStateOf("stripe") }
+    var paySecret by remember { mutableStateOf(SecretVault.loadPaymentSecret(ctx)) }
+    var payAmount by remember { mutableStateOf("100") }
+    var payCurrency by remember { mutableStateOf("usd") }
+    var payEmail by remember { mutableStateOf("") }
+    var payResult by remember { mutableStateOf<PaymentResult?>(null) }
+    var payBusy by remember { mutableStateOf(false) }
+    val payScope = rememberCoroutineScope()
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             val text = ctx.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
@@ -724,6 +732,54 @@ fun YouScreen() {
                 }
             }
         }
-        item { ActionCard("Economy", "Activation, reactivation, Joy/Giving records. Test mode must be explicit.", "Planned") }
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant), shape = RoundedCornerShape(24.dp)) {
+                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Economy — test mode only", fontWeight = FontWeight.SemiBold)
+                    Text("Live money is unavailable. Only Stripe sk_test_ and Flutterwave FLWSECK_TEST- keys are accepted. Keys are stored in the Android Keystore-encrypted vault and never bundled or written to provenance.", fontSize = 13.sp, color = Color(0xFFF4C77A))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { payProcessor = "stripe" }, modifier = Modifier.weight(1f)) { Text(if (payProcessor == "stripe") "Stripe ✓" else "Stripe") }
+                        OutlinedButton(onClick = { payProcessor = "flutterwave" }, modifier = Modifier.weight(1f)) { Text(if (payProcessor == "flutterwave") "Flutterwave ✓" else "Flutterwave") }
+                    }
+                    OutlinedTextField(value = paySecret, onValueChange = { paySecret = it }, label = { Text("Test secret key") }, modifier = Modifier.fillMaxWidth(), singleLine = true, visualTransformation = PasswordVisualTransformation())
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { SecretVault.savePaymentSecret(ctx, paySecret) }, modifier = Modifier.weight(1f)) { Text("Save key") }
+                        OutlinedButton(onClick = { SecretVault.clearPaymentSecret(ctx); paySecret = "" }, modifier = Modifier.weight(1f)) { Text("Clear key") }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(value = payAmount, onValueChange = { payAmount = it }, label = { Text(if (payProcessor == "stripe") "Amount (cents)" else "Amount") }, modifier = Modifier.weight(1f), singleLine = true)
+                        OutlinedTextField(value = payCurrency, onValueChange = { payCurrency = it }, label = { Text("Currency") }, modifier = Modifier.weight(1f), singleLine = true)
+                    }
+                    if (payProcessor == "flutterwave") {
+                        OutlinedTextField(value = payEmail, onValueChange = { payEmail = it }, label = { Text("Customer email") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    }
+                    Button(onClick = {
+                        val amount = payAmount.toIntOrNull() ?: 0
+                        payBusy = true
+                        payScope.launch(Dispatchers.IO) {
+                            val result = if (payProcessor == "stripe") {
+                                PaymentClient.createStripeTestIntent(paySecret, amount, payCurrency, "Union test intent")
+                            } else {
+                                PaymentClient.createFlutterwaveTestCharge(paySecret, amount, payCurrency, payEmail, "union-test-${System.currentTimeMillis()}")
+                            }
+                            payResult = result
+                            ProvenanceLedger.record(ctx, ProvenanceEntry(
+                                kind = "payment_test",
+                                modelId = null,
+                                evidence = "experimental",
+                                detail = "${result.processor} test mode: ok=${result.ok}, ref=${result.reference}, ${result.detail}",
+                            ))
+                            audit = ProvenanceLedger.recent(ctx, 12)
+                            payBusy = false
+                        }
+                    }, enabled = !payBusy && paySecret.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text(if (payBusy) "Working…" else "Create test payment") }
+                    payResult?.let { r ->
+                        Text("${r.processor} · ${r.mode} · ref=${r.reference.ifBlank { "none" }}", fontSize = 12.sp, color = if (r.ok) Color(0xFF8CE0B0) else Color(0xFFFF9BAA))
+                        Text(r.detail, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    if (payBusy) CircularProgressIndicator(Modifier.height(20.dp))
+                }
+            }
+        }
     }
 }

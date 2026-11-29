@@ -41,12 +41,13 @@
 - Signed release APK pipeline: **Implemented** with a generated upload key stored outside the repo and GitHub Actions secrets for CI release signing. It is release-signed but not store-verified; the signing key must be preserved for updates.
 - Play/F-Droid submission and device matrix: **Incomplete / Unavailable**.
 - Peer-to-peer sync: **Implemented / Experimental** using iroh 1.5 (QUIC + TLS, direct addresses, no mandatory relay). Rust core provides `p2p_start_json`, `p2p_ticket_json`, `p2p_send_json`, `p2p_receive_json`; the You screen can share/receive local records with provenance. Hyper/HyperDHT specifically remains **Unavailable**; iroh is the chosen replacement. Device-to-device runtime verification is pending.
+- Economy: **Test mode only**. Real HTTP calls to Stripe PaymentIntents (`sk_test_` keys only) and Flutterwave card charges (`FLWSECK_TEST-` keys only) are implemented with Keystore-encrypted key storage, explicit user action, and provenance that excludes secrets. Live keys are rejected.
 
 ## Unavailable / not claimed
 
 - BitNet.cpp ternary inference and any claim that llama.cpp inference is device-verified.
-- P2P/Hyper distribution and relay-dependent mobile behavior.
-- Real-money economy transport.
+- Hyper/HyperDHT specifically, relay-dependent mobile behavior, and any claim that device-to-device sync was verified here.
+- Live-money payments; merchant/KYC/legal setup does not exist in this build.
 - Simulated model identities, compatibility, prices, installation, activation, or availability.
 
 ## Truth labels
