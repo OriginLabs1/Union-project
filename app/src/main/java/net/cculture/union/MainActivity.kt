@@ -153,8 +153,46 @@ fun ActionCard(title: String, body: String, status: String) {
 
 @Composable
 fun AiScreen(models: List<ModelUi>) {
-    var selected by remember { mutableStateOf(models.firstOrNull { it.available }?.id) }
-    var endpoint by remember { mutableStateOf("") }
+    val ctx = LocalContext.current
+    val stored = remember { ModelStore.load(ctx) }
+    var selected by remember { mutableStateOf(stored?.id ?: models.firstOrNull { it.available }?.id) }
+    var endpoint by remember { mutableStateOf(stored?.endpoint ?: "") }
+    var chatInput by remember { mutableStateOf("") }
+    var messages by remember { mutableStateOf(listOf<Pair<String,String>>()) } // role,text
+    var provenance by remember { mutableStateOf(listOf<ProvenanceEntry>()) }
+    val active = models.find { it.id == selected }
+
+    fun activate(model: ModelUi) {
+        if (!model.available) return
+        if (model.id == "remote.openai-compatible" && endpoint.isBlank()) {
+            provenance = provenance + ProvenanceEntry(kind = "activation_blocked", modelId = model.id, evidence = model.evidence, detail = "Endpoint required before remote activation.")
+            return
+        }
+        selected = model.id
+        ModelStore.save(ctx, ActiveModel(model.id, endpoint.takeIf { it.isNotBlank() }))
+        provenance = provenance + ProvenanceEntry(kind = "activated", modelId = model.id, evidence = model.evidence, detail = "Activated ${model.name}")
+    }
+
+    fun send() {
+        val m = active ?: return
+        val text = chatInput.trim()
+        if (text.isBlank()) return
+        messages = messages + ("user" to text)
+        chatInput = ""
+        if (m.id == "remote.openai-compatible") {
+            messages = messages + ("assistant" to "Remote send blocked in this build: endpoint call not wired yet. No data was sent.")
+            provenance = provenance + ProvenanceEntry(kind = "send_blocked", modelId = m.id, evidence = m.evidence, detail = "Remote transport not implemented; prevented network send.")
+            return
+        }
+        val reply = if (m.id == "union.on-device-guide") {
+            "Union Guide (on-device, deterministic): I can help plan v0.2.0 work. No network used. You asked: ${text.take(120)}"
+        } else {
+            "This model is unavailable in this build. No simulated response."
+        }
+        messages = messages + ("assistant" to reply)
+        provenance = provenance + ProvenanceEntry(kind = "response", modelId = m.id, evidence = m.evidence, detail = if (m.id=="union.on-device-guide") "Local deterministic response" else "Blocked unavailable model")
+    }
+
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 20.dp), contentPadding = PaddingValues(top = 24.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {
             Text("AI", fontSize = 14.sp, color = Color(0xFFC8B8FF), fontWeight = FontWeight.SemiBold)
@@ -173,22 +211,37 @@ fun AiScreen(models: List<ModelUi>) {
                     }
                     Text("${model.provider} · ${model.runtime} · ${model.lifecycle}", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
                     Text(model.disclosure, fontSize = 14.sp)
-                    if (model.id == "remote.openai-compatible" && model.available) {
-                        OutlinedTextField(value = endpoint, onValueChange = { endpoint = it }, label = { Text("Endpoint URL") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    if (model.id == "remote.openai-compatible") {
+                        OutlinedTextField(value = endpoint, onValueChange = { endpoint = it }, label = { Text("Endpoint URL (no send yet)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                     }
-                    Button(onClick = { if (model.available) selected = model.id }, enabled = model.available, modifier = Modifier.fillMaxWidth()) {
+                    Button(onClick = { activate(model) }, enabled = model.available, modifier = Modifier.fillMaxWidth()) {
                         Text(if (!model.available) "Unavailable" else if (selected == model.id) "Active" else "Activate")
                     }
                 }
             }
         }
         item {
-            val active = models.find { it.id == selected }
             Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1C1828)), shape = RoundedCornerShape(24.dp)) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Active model provenance", fontWeight = FontWeight.SemiBold)
-                    Text(active?.let { "${it.name} · ${it.evidence} · ${it.provider}" } ?: "No active model", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Chat shell", fontWeight = FontWeight.SemiBold)
+                    Text(active?.let { "Active: ${it.name} · ${it.evidence}" } ?: "No active model", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(active?.disclosure ?: "Select an available model to see data disclosure.", fontSize = 13.sp)
+                    messages.takeLast(6).forEach { (role, text) ->
+                        Text("${role.uppercase()}: $text", fontSize = 13.sp, color = if (role=="user") MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    OutlinedTextField(value = chatInput, onValueChange = { chatInput = it }, label = { Text("Message") }, modifier = Modifier.fillMaxWidth())
+                    Button(onClick = { send() }, enabled = active != null, modifier = Modifier.fillMaxWidth()) { Text("Send") }
+                }
+            }
+        }
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1C1828)), shape = RoundedCornerShape(24.dp)) {
+                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Provenance", fontWeight = FontWeight.SemiBold)
+                    if (provenance.isEmpty()) Text("No actions yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    provenance.takeLast(5).forEach { p ->
+                        Text("${p.kind}: ${p.detail}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
             }
         }
