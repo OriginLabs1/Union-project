@@ -14,7 +14,8 @@ data class ImportReport(
     val identityPresent: Boolean,
     val keyringPresent: Boolean,
     val recordsCount: Int,
-    val message: String
+    val message: String,
+    val payloadJson: String? = null,
 )
 
 object BackupImport {
@@ -43,7 +44,7 @@ object BackupImport {
             val records = payload.optJSONArray("records")
             val identity = payload.optJSONObject("identity")
             val keyring = payload.optJSONObject("keyring")
-            ImportReport(true, pSchema, identity != null, keyring != null, records?.length() ?: 0, "Backup decrypted. Ready to import.")
+            ImportReport(true, pSchema, identity != null, keyring != null, records?.length() ?: 0, "Backup decrypted. Ready to import.", plain)
         }.getOrElse { e ->
             ImportReport(false, null, false, false, 0, "Import failed: ${e.message ?: "unknown error"}")
         }

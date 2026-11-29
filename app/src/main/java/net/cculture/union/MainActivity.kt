@@ -180,8 +180,13 @@ fun AiScreen(models: List<ModelUi>) {
         messages = messages + ("user" to text)
         chatInput = ""
         if (m.id == "remote.openai-compatible") {
-            messages = messages + ("assistant" to "Remote send blocked in this build: endpoint call not wired yet. No data was sent.")
-            provenance = provenance + ProvenanceEntry(kind = "send_blocked", modelId = m.id, evidence = m.evidence, detail = "Remote transport not implemented; prevented network send.")
+            if (endpoint.isBlank() || !endpoint.startsWith("http")) {
+                messages = messages + ("assistant" to "Remote send blocked: set a valid http(s) endpoint. No data was sent.")
+                provenance = provenance + ProvenanceEntry(kind = "send_blocked", modelId = m.id, evidence = m.evidence, detail = "Missing/invalid endpoint; prevented network send.")
+                return
+            }
+            messages = messages + ("assistant" to "Pre-send disclosure: this will send your message to ${endpoint}. Remote send is not wired in this build; no data was sent.")
+            provenance = provenance + ProvenanceEntry(kind = "send_blocked", modelId = m.id, evidence = m.evidence, detail = "Disclosure shown; remote transport not wired in this build.")
             return
         }
         val reply = if (m.id == "union.on-device-guide") {
@@ -285,13 +290,26 @@ fun YouScreen() {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant), shape = RoundedCornerShape(24.dp)) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Import v0.1.0 backup", fontWeight = FontWeight.SemiBold)
-                    Text("Decrypts union.backup.v1 locally and shows an import report. Full record merge is next.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Decrypts union.backup.v1 locally. You choose merge or replace before applying.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     OutlinedTextField(value = passphrase, onValueChange = { passphrase = it }, label = { Text("Backup passphrase") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                     Button(onClick = { picker.launch(arrayOf("application/json", "*/*")) }, modifier = Modifier.fillMaxWidth()) { Text("Select backup file") }
-                    report?.let {
-                        val c = if (it.ok) Color(0xFF8CE0B0) else Color(0xFFFF9BAA)
-                        Text(it.message, color = c, fontWeight = FontWeight.Medium)
-                        Text("schema=${it.schema ?: "unknown"} identity=${it.identityPresent} keyring=${it.keyringPresent} records=${it.recordsCount}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    report?.let { r ->
+                        val c = if (r.ok) Color(0xFF8CE0B0) else Color(0xFFFF9BAA)
+                        Text(r.message, color = c, fontWeight = FontWeight.Medium)
+                        Text("schema=${r.schema ?: "unknown"} identity=${r.identityPresent} keyring=${r.keyringPresent} records=${r.recordsCount}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (r.ok && r.payloadJson != null) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(onClick = {
+                                    val apply = RecordStore.importBackupPayload(ctx, r.payloadJson, replace = false)
+                                    report = r.copy(message = apply.message)
+                                }) { Text("Merge") }
+                                OutlinedButton(onClick = {
+                                    val apply = RecordStore.importBackupPayload(ctx, r.payloadJson, replace = true)
+                                    report = r.copy(message = apply.message)
+                                }) { Text("Replace") }
+                            }
+                            Text("Local records: ${RecordStore.loadAll(ctx).size}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                 }
             }
