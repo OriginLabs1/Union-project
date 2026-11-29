@@ -717,6 +717,18 @@ internal interface UniffiForeignFutureCompleteVoid : com.sun.jna.Callback {
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
 // For large crates we prevent `MethodTooLargeException` (see #2340)
 // N.B. the name of the extension is very misleading, since it is 
 // rather `InterfaceTooLargeException`, caused by too many methods 
@@ -732,11 +744,23 @@ internal interface UniffiForeignFutureCompleteVoid : com.sun.jna.Callback {
 // when the library is loaded.
 internal interface IntegrityCheckingUniffiLib : Library {
     // Integrity check functions only
-    fun uniffi_union_core_checksum_func_can_activate_model(
+    fun uniffi_union_core_checksum_func_agent_loop_contract_json(
+): Short
+fun uniffi_union_core_checksum_func_can_activate_model(
 ): Short
 fun uniffi_union_core_checksum_func_core_status(
 ): Short
+fun uniffi_union_core_checksum_func_evaluate_agent_actions_json(
+): Short
+fun uniffi_union_core_checksum_func_inference_gate_json(
+): Short
+fun uniffi_union_core_checksum_func_inspect_backup_payload(
+): Short
 fun uniffi_union_core_checksum_func_model_catalog_json(
+): Short
+fun uniffi_union_core_checksum_func_model_lifecycle_contract_json(
+): Short
+fun uniffi_union_core_checksum_func_validate_identity_keyring_json(
 ): Short
 fun ffi_union_core_uniffi_contract_version(
 ): Int
@@ -783,12 +807,24 @@ internal interface UniffiLib : Library {
     }
 
     // FFI functions
-    fun uniffi_union_core_fn_func_can_activate_model(`id`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    fun uniffi_union_core_fn_func_agent_loop_contract_json(uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_union_core_fn_func_can_activate_model(`id`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): Byte
 fun uniffi_union_core_fn_func_core_status(uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
+fun uniffi_union_core_fn_func_evaluate_agent_actions_json(`actionsJson`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_union_core_fn_func_inference_gate_json(`budgetJson`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_union_core_fn_func_inspect_backup_payload(`payloadJson`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
 fun uniffi_union_core_fn_func_model_catalog_json(uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
+fun uniffi_union_core_fn_func_model_lifecycle_contract_json(uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_union_core_fn_func_validate_identity_keyring_json(`identityJson`: RustBuffer.ByValue,`keyringJson`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): Byte
 fun ffi_union_core_rustbuffer_alloc(`size`: Long,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
 fun ffi_union_core_rustbuffer_from_bytes(`bytes`: ForeignBytes.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -915,13 +951,31 @@ private fun uniffiCheckContractApiVersion(lib: IntegrityCheckingUniffiLib) {
 }
 @Suppress("UNUSED_PARAMETER")
 private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
+    if (lib.uniffi_union_core_checksum_func_agent_loop_contract_json() != 29455.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_union_core_checksum_func_can_activate_model() != 6147.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_union_core_checksum_func_core_status() != 32413.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_union_core_checksum_func_evaluate_agent_actions_json() != 12832.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_union_core_checksum_func_inference_gate_json() != 40658.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_union_core_checksum_func_inspect_backup_payload() != 40552.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_union_core_checksum_func_model_catalog_json() != 13276.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_union_core_checksum_func_model_lifecycle_contract_json() != 20773.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_union_core_checksum_func_validate_identity_keyring_json() != 36470.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
 }
@@ -1108,6 +1162,54 @@ public object FfiConverterString: FfiConverter<String, RustBuffer.ByValue> {
 
 
 
+data class BackupInspection (
+    var `ok`: kotlin.Boolean, 
+    var `schema`: kotlin.String?, 
+    var `identityPresent`: kotlin.Boolean, 
+    var `keyringPresent`: kotlin.Boolean, 
+    var `recordsCount`: kotlin.UInt, 
+    var `message`: kotlin.String
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeBackupInspection: FfiConverterRustBuffer<BackupInspection> {
+    override fun read(buf: ByteBuffer): BackupInspection {
+        return BackupInspection(
+            FfiConverterBoolean.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: BackupInspection) = (
+            FfiConverterBoolean.allocationSize(value.`ok`) +
+            FfiConverterOptionalString.allocationSize(value.`schema`) +
+            FfiConverterBoolean.allocationSize(value.`identityPresent`) +
+            FfiConverterBoolean.allocationSize(value.`keyringPresent`) +
+            FfiConverterUInt.allocationSize(value.`recordsCount`) +
+            FfiConverterString.allocationSize(value.`message`)
+    )
+
+    override fun write(value: BackupInspection, buf: ByteBuffer) {
+            FfiConverterBoolean.write(value.`ok`, buf)
+            FfiConverterOptionalString.write(value.`schema`, buf)
+            FfiConverterBoolean.write(value.`identityPresent`, buf)
+            FfiConverterBoolean.write(value.`keyringPresent`, buf)
+            FfiConverterUInt.write(value.`recordsCount`, buf)
+            FfiConverterString.write(value.`message`, buf)
+    }
+}
+
+
+
 data class CoreStatus (
     var `version`: kotlin.String, 
     var `rustCore`: kotlin.Boolean, 
@@ -1140,7 +1242,48 @@ public object FfiConverterTypeCoreStatus: FfiConverterRustBuffer<CoreStatus> {
             FfiConverterBoolean.write(value.`rustCore`, buf)
             FfiConverterUInt.write(value.`modelCatalogCount`, buf)
     }
-} fun `canActivateModel`(`id`: kotlin.String): kotlin.Boolean {
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalString: FfiConverterRustBuffer<kotlin.String?> {
+    override fun read(buf: ByteBuffer): kotlin.String? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterString.read(buf)
+    }
+
+    override fun allocationSize(value: kotlin.String?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterString.allocationSize(value)
+        }
+    }
+
+    override fun write(value: kotlin.String?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterString.write(value, buf)
+        }
+    }
+} fun `agentLoopContractJson`(): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_union_core_fn_func_agent_loop_contract_json(
+        _status)
+}
+    )
+    }
+    
+ fun `canActivateModel`(`id`: kotlin.String): kotlin.Boolean {
             return FfiConverterBoolean.lift(
     uniffiRustCall() { _status ->
     UniffiLib.INSTANCE.uniffi_union_core_fn_func_can_activate_model(
@@ -1158,11 +1301,56 @@ public object FfiConverterTypeCoreStatus: FfiConverterRustBuffer<CoreStatus> {
     )
     }
     
+ fun `evaluateAgentActionsJson`(`actionsJson`: kotlin.String): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_union_core_fn_func_evaluate_agent_actions_json(
+        FfiConverterString.lower(`actionsJson`),_status)
+}
+    )
+    }
+    
+ fun `inferenceGateJson`(`budgetJson`: kotlin.String): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_union_core_fn_func_inference_gate_json(
+        FfiConverterString.lower(`budgetJson`),_status)
+}
+    )
+    }
+    
+ fun `inspectBackupPayload`(`payloadJson`: kotlin.String): BackupInspection {
+            return FfiConverterTypeBackupInspection.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_union_core_fn_func_inspect_backup_payload(
+        FfiConverterString.lower(`payloadJson`),_status)
+}
+    )
+    }
+    
  fun `modelCatalogJson`(): kotlin.String {
             return FfiConverterString.lift(
     uniffiRustCall() { _status ->
     UniffiLib.INSTANCE.uniffi_union_core_fn_func_model_catalog_json(
         _status)
+}
+    )
+    }
+    
+ fun `modelLifecycleContractJson`(): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_union_core_fn_func_model_lifecycle_contract_json(
+        _status)
+}
+    )
+    }
+    
+ fun `validateIdentityKeyringJson`(`identityJson`: kotlin.String, `keyringJson`: kotlin.String): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_union_core_fn_func_validate_identity_keyring_json(
+        FfiConverterString.lower(`identityJson`),FfiConverterString.lower(`keyringJson`),_status)
 }
     )
     }

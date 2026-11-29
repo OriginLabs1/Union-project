@@ -16,6 +16,7 @@ object Vault {
     private const val ALIAS = "union_identity_v1"
     private const val PREF = "union_vault"
     private const val KEY_IDENTITY = "identity_enc"
+    private const val KEY_KEYRING = "keyring_enc"
 
     fun hasIdentity(ctx: Context): Boolean = ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).contains(KEY_IDENTITY)
 
@@ -26,6 +27,18 @@ object Vault {
 
     fun loadIdentity(ctx: Context): String? {
         val enc = ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).getString(KEY_IDENTITY, null) ?: return null
+        return runCatching { String(decrypt(enc), Charsets.UTF_8) }.getOrNull()
+    }
+
+    fun hasKeyring(ctx: Context): Boolean = ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).contains(KEY_KEYRING)
+
+    fun saveKeyring(ctx: Context, keyringJson: String) {
+        ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit()
+            .putString(KEY_KEYRING, encrypt(keyringJson.toByteArray(Charsets.UTF_8))).apply()
+    }
+
+    fun loadKeyring(ctx: Context): String? {
+        val enc = ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).getString(KEY_KEYRING, null) ?: return null
         return runCatching { String(decrypt(enc), Charsets.UTF_8) }.getOrNull()
     }
 

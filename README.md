@@ -18,6 +18,9 @@ Status labels used in docs: **Constitutional / Required / Implemented / Verified
 
 ## Docs
 
+- [`docs/blueprint-v0.2.0-mobile.md`](docs/blueprint-v0.2.0-mobile.md) — canonical v0.2.0 mobile blueprint
+- [`docs/status-v0.2.0.md`](docs/status-v0.2.0.md) — current verified/implemented/unavailable status
+- [`docs/spike-gate-v0.2.0.md`](docs/spike-gate-v0.2.0.md) — GPUI / llama.cpp / UniFFI spike results
 - [`docs/blueprint-v0.2.0-gap-analysis.md`](docs/blueprint-v0.2.0-gap-analysis.md)
 - [`docs/v0.2.0-plan.md`](docs/v0.2.0-plan.md)
 - [`docs/architecture-v0.2.0.md`](docs/architecture-v0.2.0.md)

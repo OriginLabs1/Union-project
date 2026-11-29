@@ -1,9 +1,22 @@
 package net.cculture.union
 
 import org.json.JSONArray
+import uniffi.union_core.agentLoopContractJson
 import uniffi.union_core.canActivateModel
 import uniffi.union_core.coreStatus
+import uniffi.union_core.inferenceGateJson
+import uniffi.union_core.inspectBackupPayload as rustInspectBackupPayload
 import uniffi.union_core.modelCatalogJson
+import uniffi.union_core.modelLifecycleContractJson
+import uniffi.union_core.validateIdentityKeyringJson
+
+data class CoreBackupInspection(
+    val ok: Boolean,
+    val recordsCount: Int,
+    val identityPresent: Boolean,
+    val keyringPresent: Boolean,
+    val message: String,
+)
 
 object UnionCoreBridge {
     private val nativeReady: Boolean = runCatching {
@@ -26,6 +39,23 @@ object UnionCoreBridge {
     fun canActivateModel(id: String): Boolean = runCatching { canActivateModel(id) }.getOrElse {
         id != "local.llama-cpp"
     }
+
+    fun inferenceGateJson(budgetJson: String): String = runCatching { inferenceGateJson(budgetJson) }
+        .getOrElse { """{"allowed":false,"reason":"Rust core unavailable; gate not verified"}""" }
+
+    fun agentLoopContractJson(): String = runCatching { agentLoopContractJson() }
+        .getOrElse { """{"valid":false,"steps":0,"message":"Rust core unavailable; agent loop not verified"}""" }
+
+    fun modelLifecycleContractJson(): String = runCatching { modelLifecycleContractJson() }
+        .getOrElse { """{"allowed":false,"reason":"Rust core unavailable; lifecycle not verified"}""" }
+
+    fun validateIdentityKeyring(identityJson: String, keyringJson: String): Boolean =
+        runCatching { validateIdentityKeyringJson(identityJson, keyringJson) }.getOrDefault(false)
+
+    fun inspectBackupPayload(payloadJson: String): CoreBackupInspection? = runCatching {
+        val r = rustInspectBackupPayload(payloadJson)
+        CoreBackupInspection(r.ok, r.recordsCount.toInt(), r.identityPresent, r.keyringPresent, r.message)
+    }.getOrNull()
 
     private val FALLBACK_CATALOG = """
         [

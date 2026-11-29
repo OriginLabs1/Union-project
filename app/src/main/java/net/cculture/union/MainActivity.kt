@@ -1,8 +1,6 @@
 package net.cculture.union
 
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -27,6 +25,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.json.JSONArray
@@ -117,14 +116,24 @@ fun HomeScreen(models: List<ModelUi>) {
 
 @Composable
 fun StatusCard(models: List<ModelUi>, native: Boolean) {
+    val ctx = LocalContext.current
     val impl = models.count { it.evidence == "implemented" }
     val exp = models.count { it.evidence == "experimental" }
     val unav = models.count { it.evidence == "unavailable" }
+    val budget = remember { DeviceBudget.describe(ctx) }
+    val agentContract = remember {
+        runCatching { JSONObject(UnionCoreBridge.agentLoopContractJson()).optBoolean("valid") }
+            .getOrDefault(false)
+    }
     Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1C1828)), shape = RoundedCornerShape(28.dp)) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Foundation status", fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
             StatusRow("Rust core", if (native) "Native loaded" else "Fallback bridge", if (native) Color(0xFF8CE0B0) else Color(0xFFF4C77A))
             StatusRow("Model catalog", "$impl implemented · $exp experimental · $unav unavailable", Color(0xFFC8B8FF))
+            val lifecycle = remember { runCatching { JSONObject(UnionCoreBridge.modelLifecycleContractJson()).optBoolean("allowed") }.getOrDefault(false) }
+            StatusRow("Lifecycle contract", if (lifecycle) "Rust transitions valid" else "Not verified", if (lifecycle) Color(0xFF8CE0B0) else Color(0xFFFF9BAA))
+            StatusRow("Device budget gate", budget, if (budget.startsWith("Budget OK")) Color(0xFFF4C77A) else Color(0xFFFF9BAA))
+            StatusRow("Agent loop", if (agentContract) "Rust contract valid · execution unavailable" else "Not verified", if (agentContract) Color(0xFF8CE0B0) else Color(0xFFFF9BAA))
             StatusRow("Local inference", "Unavailable", Color(0xFFFF9BAA))
         }
     }
@@ -157,50 +166,88 @@ fun ActionCard(title: String, body: String, status: String) {
 fun AiScreen(models: List<ModelUi>) {
     val ctx = LocalContext.current
     val stored = remember { ModelStore.load(ctx) }
+    val remoteStored = remember { RemoteModelConfigStore.load(ctx) }
     var selected by remember { mutableStateOf(stored?.id ?: models.firstOrNull { it.available }?.id) }
-    var endpoint by remember { mutableStateOf(stored?.endpoint ?: "") }
+    var endpoint by remember { mutableStateOf(stored?.endpoint ?: remoteStored.endpoint) }
+    var remoteModel by remember { mutableStateOf(remoteStored.model) }
+    var apiKey by remember { mutableStateOf(SecretVault.loadRemoteKey(ctx)) }
+    var pendingDisclosure by remember { mutableStateOf<String?>(null) }
     var chatInput by remember { mutableStateOf("") }
-    var messages by remember { mutableStateOf(listOf<Pair<String,String>>()) } // role,text
-    var provenance by remember { mutableStateOf(listOf<ProvenanceEntry>()) }
+    val db = remember { UnionDatabase(ctx) }
+    var messages by remember { mutableStateOf(db.listMessages()) } // role,text
+    var provenance by remember { mutableStateOf(ProvenanceLedger.recent(ctx)) }
     val active = models.find { it.id == selected }
+
+    fun appendMessage(role: String, text: String, modelId: String? = null) {
+        db.appendMessage(role, text, modelId)
+        messages = db.listMessages()
+    }
+
+    fun addProvenance(kind: String, detail: String, modelId: String? = null, evidence: String? = null) {
+        ProvenanceLedger.record(ctx, ProvenanceEntry(kind = kind, modelId = modelId, evidence = evidence, detail = detail))
+        provenance = ProvenanceLedger.recent(ctx)
+    }
+
+    fun saveRemoteConfig() {
+        RemoteModelConfigStore.save(ctx, RemoteConfig(endpoint.trim(), remoteModel.trim(), remoteStored.consented))
+        SecretVault.saveRemoteKey(ctx, apiKey)
+    }
 
     fun activate(model: ModelUi) {
         if (!model.available) return
-        if (model.id == "remote.openai-compatible" && endpoint.isBlank()) {
-            provenance = provenance + ProvenanceEntry(kind = "activation_blocked", modelId = model.id, evidence = model.evidence, detail = "Endpoint required before remote activation.")
-            return
+        if (model.id == "remote.openai-compatible") {
+            RemoteModelClient.validateEndpoint(endpoint)?.let { error ->
+                addProvenance("activation_blocked", error, model.id, model.evidence)
+                return
+            }
+            if (remoteModel.isBlank()) {
+                addProvenance("activation_blocked", "Provider model id required before remote activation.", model.id, model.evidence)
+                return
+            }
+            saveRemoteConfig()
         }
         selected = model.id
         ModelStore.save(ctx, ActiveModel(model.id, endpoint.takeIf { it.isNotBlank() }))
-        provenance = provenance + ProvenanceEntry(kind = "activated", modelId = model.id, evidence = model.evidence, detail = "Activated ${model.name}")
+        addProvenance("activated", "Activated ${model.name}", model.id, model.evidence)
+    }
+
+    fun performRemoteSend(m: ModelUi, text: String) {
+        val destination = endpoint.trim()
+        val model = remoteModel.trim()
+        val key = apiKey
+        RemoteModelConfigStore.save(ctx, RemoteConfig(destination, model, true))
+        SecretVault.saveRemoteKey(ctx, key)
+        addProvenance("send_authorized", "User consented to one outbound message (chars=${text.length}) via $destination using $model", m.id, m.evidence)
+        appendMessage("user", text, m.id)
+        Thread {
+            val result = RemoteModelClient.sendChat(destination, model, key, text)
+            (ctx as? ComponentActivity)?.runOnUiThread {
+                if (result.ok) {
+                    appendMessage("assistant", result.text, m.id)
+                    addProvenance("remote_response", "Remote response received (${result.detail}) from $destination", m.id, m.evidence)
+                } else {
+                    appendMessage("assistant", result.text, m.id)
+                    addProvenance("remote_error", "${result.detail} at $destination", m.id, m.evidence)
+                }
+            }
+        }.start()
     }
 
     fun send() {
         val m = active ?: return
         val text = chatInput.trim()
         if (text.isBlank()) return
-        messages = messages + ("user" to text)
         chatInput = ""
         if (m.id == "remote.openai-compatible") {
-            if (endpoint.isBlank() || !(endpoint.startsWith("https://") || endpoint.startsWith("http://"))) {
-                messages = messages + ("assistant" to "Remote send blocked: set a valid http(s) endpoint. No data was sent.")
-                provenance = provenance + ProvenanceEntry(kind = "send_blocked", modelId = m.id, evidence = m.evidence, detail = "Missing/invalid endpoint; prevented network send.")
+            val error = RemoteModelClient.validateEndpoint(endpoint)
+            if (error != null || remoteModel.isBlank()) {
+                val reason = error ?: "Provider model id required."
+                appendMessage("assistant", "Remote send blocked: $reason No data was sent.", m.id)
+                addProvenance("send_blocked", reason, m.id, m.evidence)
                 return
             }
-            provenance = provenance + ProvenanceEntry(kind = "pre_send_disclosure", modelId = m.id, evidence = m.evidence, detail = "User initiated send to $endpoint; prompt will leave device only for this request.")
-            messages = messages + ("assistant" to "Sending to configured endpoint after explicit user action: $endpoint")
-            Thread {
-                val result = RemoteModelClient.sendChat(endpoint.trim(), "gpt-3.5-turbo", text)
-                (ctx as? ComponentActivity)?.runOnUiThread {
-                    if (result.ok) {
-                        messages = messages + ("assistant" to result.text)
-                        provenance = provenance + ProvenanceEntry(kind = "remote_response", modelId = m.id, evidence = m.evidence, detail = "Remote response received (${result.detail}) from $endpoint")
-                    } else {
-                        messages = messages + ("assistant" to result.text)
-                        provenance = provenance + ProvenanceEntry(kind = "remote_error", modelId = m.id, evidence = m.evidence, detail = "${result.detail} at $endpoint")
-                    }
-                }
-            }.start()
+            pendingDisclosure = text
+            addProvenance("pre_send_disclosure", "Disclosure shown for one message (chars=${text.length}) to ${endpoint.trim()} using ${remoteModel.trim()}; no data sent yet.", m.id, m.evidence)
             return
         }
         val reply = if (m.id == "union.on-device-guide") {
@@ -208,8 +255,9 @@ fun AiScreen(models: List<ModelUi>) {
         } else {
             "This model is unavailable in this build. No simulated response."
         }
-        messages = messages + ("assistant" to reply)
-        provenance = provenance + ProvenanceEntry(kind = "response", modelId = m.id, evidence = m.evidence, detail = if (m.id=="union.on-device-guide") "Local deterministic response" else "Blocked unavailable model")
+        appendMessage("user", text, m.id)
+        appendMessage("assistant", reply, m.id)
+        addProvenance("response", if (m.id=="union.on-device-guide") "Local deterministic response" else "Blocked unavailable model", m.id, m.evidence)
     }
 
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 20.dp), contentPadding = PaddingValues(top = 24.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -231,7 +279,14 @@ fun AiScreen(models: List<ModelUi>) {
                     Text("${model.provider} · ${model.runtime} · ${model.lifecycle}", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
                     Text(model.disclosure, fontSize = 14.sp)
                     if (model.id == "remote.openai-compatible") {
-                        OutlinedTextField(value = endpoint, onValueChange = { endpoint = it }, label = { Text("Endpoint URL (no send yet)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                        RemoteModelConfigFields(
+                            endpoint = endpoint,
+                            onEndpoint = { endpoint = it },
+                            model = remoteModel,
+                            onModel = { remoteModel = it },
+                            apiKey = apiKey,
+                            onApiKey = { apiKey = it }
+                        )
                     }
                     Button(onClick = { activate(model) }, enabled = model.available, modifier = Modifier.fillMaxWidth()) {
                         Text(if (!model.available) "Unavailable" else if (selected == model.id) "Active" else "Activate")
@@ -256,15 +311,59 @@ fun AiScreen(models: List<ModelUi>) {
         item {
             Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1C1828)), shape = RoundedCornerShape(24.dp)) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Provenance", fontWeight = FontWeight.SemiBold)
+                    Text("Provenance (persisted)", fontWeight = FontWeight.SemiBold)
                     if (provenance.isEmpty()) Text("No actions yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    provenance.takeLast(5).forEach { p ->
+                    provenance.takeLast(8).forEach { p ->
                         Text("${p.kind}: ${p.detail}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
         }
     }
+
+    pendingDisclosure?.let { outbound ->
+        AlertDialog(
+            onDismissRequest = { pendingDisclosure = null },
+            title = { Text("Confirm external send") },
+            text = {
+                Text(
+                    "This sends one message (${outbound.length} characters) to ${endpoint.trim()} using model ${remoteModel.trim()}.\n\n" +
+                        "Your prompt will leave this device. Union does not relay or store it. Only the configured provider handles this request.\n\n" +
+                        "Preview: ${outbound.take(160)}${if (outbound.length > 160) "…" else ""}"
+                )
+            },
+            confirmButton = {
+                Button(onClick = {
+                    val text = outbound
+                    pendingDisclosure = null
+                    active?.let { performRemoteSend(it, text) }
+                }) { Text("Send once") }
+            },
+            dismissButton = { OutlinedButton(onClick = { pendingDisclosure = null }) { Text("Cancel") } }
+        )
+    }
+}
+
+@Composable
+fun RemoteModelConfigFields(
+    endpoint: String,
+    onEndpoint: (String) -> Unit,
+    model: String,
+    onModel: (String) -> Unit,
+    apiKey: String,
+    onApiKey: (String) -> Unit
+) {
+    Text("Explicit per-message confirmation is required. No relay is used.", fontSize = 12.sp, color = Color(0xFFF4C77A))
+    OutlinedTextField(value = endpoint, onValueChange = onEndpoint, label = { Text("Endpoint URL") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+    OutlinedTextField(value = model, onValueChange = onModel, label = { Text("Provider model id") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+    OutlinedTextField(
+        value = apiKey,
+        onValueChange = onApiKey,
+        label = { Text("API key (optional, Keystore-encrypted on save)") },
+        modifier = Modifier.fillMaxWidth(),
+        singleLine = true,
+        visualTransformation = PasswordVisualTransformation()
+    )
 }
 
 @Composable
@@ -273,6 +372,9 @@ fun YouScreen() {
     var passphrase by remember { mutableStateOf("") }
     var report by remember { mutableStateOf<ImportReport?>(null) }
     var hasIdentity by remember { mutableStateOf(Vault.hasIdentity(ctx)) }
+    var hasKeyring by remember { mutableStateOf(Vault.hasKeyring(ctx)) }
+    var audit by remember { mutableStateOf(ProvenanceLedger.recent(ctx, 12)) }
+    var recordCount by remember { mutableStateOf(RecordStore.loadAll(ctx).size) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             val text = ctx.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
@@ -289,14 +391,13 @@ fun YouScreen() {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant), shape = RoundedCornerShape(24.dp)) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Identity vault", fontWeight = FontWeight.SemiBold)
-                    Text(if (hasIdentity) "Identity present in Android Keystore-backed vault." else "No local identity found. Create or import a v0.1 backup.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = {
-                            val id = JSONObject().put("did", "did:union:pending-${System.currentTimeMillis()}").put("createdAt", System.currentTimeMillis()).toString()
-                            Vault.saveIdentity(ctx, id); hasIdentity = true
-                        }) { Text(if (hasIdentity) "Identity stored" else "Create local identity") }
-                        OutlinedButton(onClick = { Vault.clear(ctx); hasIdentity = false }) { Text("Clear") }
-                    }
+                    Text(if (hasIdentity) "Identity present in Android Keystore-backed vault. Keyring: ${if (hasKeyring) "present" else "absent"}." else "No local identity found. Create or import a v0.1 backup.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        "New identity creation: Unavailable — real Ed25519/X25519 key generation is not wired. Restore a v0.1 recovery backup to use a verified identity.",
+                        fontSize = 12.sp,
+                        color = Color(0xFFFF9BAA),
+                    )
+                    OutlinedButton(onClick = { Vault.clear(ctx); hasIdentity = false; hasKeyring = false }) { Text("Clear local vault") }
                 }
             }
         }
@@ -315,20 +416,51 @@ fun YouScreen() {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Button(onClick = {
                                     val apply = RecordStore.importBackupPayload(ctx, r.payloadJson, replace = false)
+                                    recordCount = RecordStore.loadAll(ctx).size
+                                    audit = ProvenanceLedger.recent(ctx, 12)
                                     report = r.copy(message = apply.message)
                                 }) { Text("Merge") }
                                 OutlinedButton(onClick = {
                                     val apply = RecordStore.importBackupPayload(ctx, r.payloadJson, replace = true)
+                                    recordCount = RecordStore.loadAll(ctx).size
+                                    audit = ProvenanceLedger.recent(ctx, 12)
                                     report = r.copy(message = apply.message)
                                 }) { Text("Replace") }
                             }
-                            Text("Local records: ${RecordStore.loadAll(ctx).size}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (r.identityJson != null && r.keyringJson != null) {
+                                Button(
+                                    onClick = {
+                                        if (!UnionCoreBridge.validateIdentityKeyring(r.identityJson, r.keyringJson)) {
+                                            report = r.copy(message = "Identity/keyring consistency check failed; nothing restored.")
+                                        } else {
+                                            Vault.saveIdentity(ctx, r.identityJson)
+                                            Vault.saveKeyring(ctx, r.keyringJson)
+                                            hasIdentity = true
+                                            hasKeyring = true
+                                            ProvenanceLedger.record(ctx, ProvenanceEntry(kind = "identity_restored", modelId = null, evidence = "implemented", detail = "v0.1 identity and keyring restored into Keystore-backed vault."))
+                                            audit = ProvenanceLedger.recent(ctx, 12)
+                                            report = r.copy(message = "Identity/keyring restored to local encrypted vault.")
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text("Restore identity + keyring") }
+                            }
+                            Text("Local records: $recordCount", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
             }
         }
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1C1828)), shape = RoundedCornerShape(24.dp)) {
+                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Local data + audit", fontWeight = FontWeight.SemiBold)
+                    Text("SQLite records: $recordCount · provenance entries are persisted locally.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+                    audit.takeLast(6).forEach { p -> Text("${p.kind}: ${p.detail}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                }
+            }
+        }
         item { ActionCard("Economy", "Activation, reactivation, Joy/Giving records. Test mode must be explicit.", "Planned") }
-        item { ActionCard("Operations", "Audit, provenance, storage, diagnostics, peer sync status.", "Planned") }
+        item { ActionCard("Operations", "Audit, provenance, storage, diagnostics, peer sync status.", "Partial") }
     }
 }

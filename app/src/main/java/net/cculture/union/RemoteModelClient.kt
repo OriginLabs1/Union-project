@@ -9,19 +9,35 @@ import java.net.URL
 data class RemoteSendResult(val ok: Boolean, val text: String, val detail: String)
 
 object RemoteModelClient {
-    fun sendChat(endpoint: String, modelId: String, prompt: String): RemoteSendResult {
+    fun validateEndpoint(endpoint: String): String? {
+        val value = endpoint.trim()
+        if (value.isBlank()) return "Endpoint required."
+        if (!(value.startsWith("https://") || value.startsWith("http://"))) return "Endpoint must start with http:// or https://."
         return runCatching {
-            val url = URL(endpoint)
-            val conn = (url.openConnection() as HttpURLConnection).apply {
+            val url = URL(value)
+            if (url.host.isNullOrBlank()) return "Endpoint host missing."
+            if (url.protocol == "http" && url.host !in setOf("localhost", "127.0.0.1", "10.0.2.2")) {
+                return "Use https:// for external endpoints; plain http is only allowed for local loopback."
+            }
+            null
+        }.getOrElse { "Invalid endpoint URL." }
+    }
+
+    fun sendChat(endpoint: String, modelId: String, apiKey: String, prompt: String): RemoteSendResult {
+        validateEndpoint(endpoint)?.let { return RemoteSendResult(false, "Remote send blocked: $it", "validation") }
+        if (modelId.isBlank()) return RemoteSendResult(false, "Remote send blocked: provider model id is required.", "validation")
+        return runCatching {
+            val conn = (URL(endpoint.trim()).openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
                 connectTimeout = 15000
                 readTimeout = 30000
                 doOutput = true
                 setRequestProperty("Content-Type", "application/json")
                 setRequestProperty("Accept", "application/json")
+                if (apiKey.isNotBlank()) setRequestProperty("Authorization", "Bearer ${apiKey.trim()}")
             }
             val body = JSONObject().apply {
-                put("model", modelId.ifBlank { "gpt-3.5-turbo" })
+                put("model", modelId.trim())
                 put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", prompt)))
                 put("temperature", 0.2)
             }

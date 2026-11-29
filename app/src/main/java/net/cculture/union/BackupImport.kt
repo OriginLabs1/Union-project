@@ -16,6 +16,8 @@ data class ImportReport(
     val recordsCount: Int,
     val message: String,
     val payloadJson: String? = null,
+    val identityJson: String? = null,
+    val keyringJson: String? = null,
 )
 
 object BackupImport {
@@ -41,10 +43,24 @@ object BackupImport {
             if (pSchema != "union.backup.v1") {
                 return ImportReport(false, pSchema, false, false, 0, "Not a Union v0.1 backup (union.backup.v1).")
             }
+            val core = UnionCoreBridge.inspectBackupPayload(plain)
+            if (core != null && !core.ok) {
+                return ImportReport(false, pSchema, false, false, 0, core.message)
+            }
             val records = payload.optJSONArray("records")
             val identity = payload.optJSONObject("identity")
             val keyring = payload.optJSONObject("keyring")
-            ImportReport(true, pSchema, identity != null, keyring != null, records?.length() ?: 0, "Backup decrypted. Ready to import.", plain)
+            ImportReport(
+                true,
+                pSchema,
+                core?.identityPresent ?: (identity != null),
+                core?.keyringPresent ?: (keyring != null),
+                core?.recordsCount ?: (records?.length() ?: 0),
+                "Backup decrypted. Ready to import.",
+                plain,
+                identity?.toString(),
+                keyring?.toString(),
+            )
         }.getOrElse { e ->
             ImportReport(false, null, false, false, 0, "Import failed: ${e.message ?: "unknown error"}")
         }

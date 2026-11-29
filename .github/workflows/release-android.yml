@@ -38,6 +38,8 @@ jobs:
         run: |
           cargo build -p union-core --release
           cargo run -p union-core --features uniffi/cli --bin uniffi-bindgen generate --library target/release/libunion_core.so --language kotlin --out-dir app/src/main/java
+      - name: Verify checked-in bindings match Rust core
+        run: git diff --exit-code -- app/src/main/java/uniffi
       - name: Assemble debug APK
         run: gradle :app:assembleDebug --stacktrace
       - name: Package release artifact
@@ -65,5 +67,7 @@ jobs:
             SHA256SUMS
           body: |
             Union v0.2.0 Android debug pre-release.
-            
-            Truthful status: native Android shell, Rust core catalog, v0.1.0 backup inspect/import-report, Android Keystore identity vault prototype, truthful model manager/chat shell. No relay/Cloudflare relay dependency. Local llama.cpp/BitNet runtime, full remote model send, P2P, and real-money economy are unavailable/not claimed.
+
+            Verified by Rust tests: truthful catalog and lifecycle/agent-loop contracts, conservative device-memory gate, identity/keyring consistency validation. Compile-verified: Compose shell, SQLite records/provenance, Keystore-encrypted identity/keyring/API key, v0.1.0 backup import, explicit per-message external-send consent, basic OpenAI-compatible HTTP transport.
+
+            No account, mandatory server, or relay/Cloudflare relay dependency. Local llama.cpp/BitNet inference, UniFFI device round-trip verification, P2P/Hyper distribution, signed production release, and real-money economy are unavailable or pending — not claimed.

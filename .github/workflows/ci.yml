@@ -43,5 +43,7 @@ jobs:
         run: |
           cargo build -p union-core --release
           cargo run -p union-core --features uniffi/cli --bin uniffi-bindgen generate --library target/release/libunion_core.so --language kotlin --out-dir app/src/main/java
+      - name: Verify checked-in bindings match Rust core
+        run: git diff --exit-code -- app/src/main/java/uniffi
       - name: Assemble debug APK
         run: gradle :app:assembleDebug --stacktrace

@@ -4,38 +4,47 @@
 
 ## Canonical direction
 
-- **Blueprint v0.2.0 (Mobile Edition)** added: `docs/blueprint-v0.2.0-mobile.md`.
-- **No mandatory server/account** for core mobile app; **no relay/Cloudflare relay dependency**.
-- GPUI Kit is primary UI target per blueprint; **Compose+Kotlin + Rust core via UniFFI is the active pre-committed fallback** until Android GPUI spike passes (see `docs/spike-gate-v0.2.0.md`).
+- **Blueprint v0.2.0 (Mobile Edition)** is the canonical source of truth: `docs/blueprint-v0.2.0-mobile.md`.
+- **No mandatory server/account** for core mobile behavior; **no relay/Cloudflare relay dependency**.
+- GPUI Kit remains the primary UI target. The **Compose + Kotlin + Rust core via UniFFI** fallback is active because the Android GPUI spike is **Unknown** (`docs/spike-gate-v0.2.0.md`).
+- `union-core` is binding; shells and adapters are replaceable.
 
-## Completed / verified
+## Verified
 
-- `OriginLabs1/Union` archived read-only; `OriginLabs1/Union-project` active.
-- Rust core tests pass (`cargo test -p union-core`, 2 passed).
-- Truthful model catalog/status exports via Rust core; unavailable models cannot be activated.
-- Android Compose shell (Home/AI/You) with evidence/runtime/disclosure labels.
-- Android Keystore identity vault prototype (create/clear).
-- v0.1.0 `union.backup.v1` decrypt + import report (schema/identity/keyring/record count).
-- Model activation persistence and truthful chat shell: deterministic on-device Union Guide; remote send blocked/not wired; unavailable models blocked.
-- Android debug pre-release published: `v0.2.0-alpha.1` with APK + SHA256SUMS.
-- `union.cculture.net` live HTTP 200 with truthful v0.2.0 development-preview content.
+- `cargo test -p union-core`: **11 passed, 0 failed**.
+- Truthful model catalog/status exports; unavailable models cannot be activated (`can_activate_model`).
+- P2 agent-loop contract is enforced as `Intent → Plan → Authorization → Execute → Verify → Persist → Provenance → Result` with tests; execution engine is not claimed.
+- Model lifecycle contract enforces `Discover → Acquire → Verify → Install → Activate → Use → Remove`; invalid transitions and unavailable models are rejected in core tests.
+- Conservative device-memory budget gate is implemented and tested for 4 GB/low-memory cases; it does **not** imply a working local runtime.
+- Identity/keyring consistency validation is implemented and tested; mismatched identities are rejected.
+- `:app:compileDebugKotlin`: **BUILD SUCCESSFUL** on the current tree.
+- UniFFI Kotlin bindings regenerated from the current Rust library and checked in.
+
+## Implemented / compile-verified (device verification pending)
+
+- Compose Home/AI/You shell with evidence, provider, runtime, lifecycle, and disclosure labels.
+- Android SQLite record store with migration from the legacy JSON record file; user-selected **Merge** / **Replace** import into local storage.
+- v0.1.0 `union.backup.v1` local decryption, Rust-backed payload inspection, and identity/keyring restore into Android Keystore-encrypted storage. Consistency is checked before restore; no fake key restoration.
+- Persisted local provenance/audit entries for activation, disclosure, send authorization, remote response/error, blocked sends, and imports. API keys are never written to provenance.
+- Explicit per-message disclosure dialog for remote sends. Remote endpoint validation requires HTTPS for external hosts (HTTP only for loopback), a user-supplied provider model id, and optional Keystore-encrypted API key.
+- Basic OpenAI-compatible HTTP transport with `Authorization: Bearer <key>` only when a key is supplied. No hidden/default provider and no relay.
+- Local deterministic Union Guide response is labeled as deterministic on-device output, never presented as model inference.
 
 ## In progress / not verified
 
 - GPUI Kit Android GPU spike: **Unknown**.
-- llama.cpp/BitNet on-device runtime: **Unavailable**.
-- UniFFI Rust↔Kotlin round-trip on Android 8 device/emulator: **Runtime verification pending**.
-- Full v0.1.0 backup merge/replace into persistent record DB: **Incomplete**.
-- Real OpenAI-compatible remote call with explicit pre-send disclosure + per-message provenance: **Incomplete**.
-- Signed production release keystore pipeline: **Incomplete**.
+- llama.cpp / bitnet.cpp on-device runtime and GGUF acquire/verify/install/activate/remove: **Unavailable**.
+- UniFFI Rust↔Kotlin round-trip on an Android 8+ device/emulator: **Runtime verification pending** (compile/link path only).
+- Full v0.1.0 domain semantic restore (rooms, courses, experiences, events, pages) beyond records/identity/keyring: **Partial**.
+- Signed production APK, Play/F-Droid submission, device matrix, P2P/Hyper/Pear distribution: **Incomplete / Unavailable**.
 
 ## Unavailable / not claimed
 
 - Local llama.cpp/BitNet inference.
-- P2P/Hyper distribution.
-- Real-money economy.
-- F-Droid/Play submission.
+- P2P/Hyper distribution and relay-dependent mobile behavior.
+- Real-money economy transport.
+- Simulated model identities, compatibility, prices, installation, activation, or availability.
 
 ## Truth labels
 
-All capabilities must be labeled Constitutional / Required / Implemented / Verified / Experimental / Unavailable / Unknown. No simulated capabilities.
+Capabilities are labeled **Constitutional / Required / Implemented / Verified / Experimental / Unavailable / Unknown**. "Implemented" here means code compiles; "Verified" means tests or a documented device check passed. No aspirational state is presented as shipped.

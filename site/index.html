@@ -31,9 +31,9 @@
     <a class="btn ghost" href="https://github.com/OriginLabs1/Union-project">Source & progress</a>
 
     <section class="grid section" aria-label="status">
-      <div class="card"><div class="status good">Implemented / Verified</div><h3>Rust core catalog</h3><p>Truthful model catalog/status exports with tests. Unavailable models cannot be activated.</p></div>
-      <div class="card"><div class="status good">Implemented</div><h3>Native Android shell</h3><p>Compose-based Home/AI/You foundation with evidence labels, disclosures, and debug CI artifact.</p></div>
-      <div class="card"><div class="status warn">In progress</div><h3>P0 vertical slice</h3><p>UniFFI bridge packaging, v0.1.0 backup import, identity vault, model manager, truthful AI chat shell.</p></div>
+      <div class="card"><div class="status good">Verified / Rust tests</div><h3>Constitutional core</h3><p>Truthful model catalog, lifecycle and agent-loop contracts, memory budget gate, and identity/keyring validation. 11 tests pass.</p></div>
+      <div class="card"><div class="status good">Implemented / compile-verified</div><h3>Native Android shell</h3><p>Compose Home/AI/You with evidence labels, SQLite records, Keystore vault, persisted provenance, and debug CI artifact.</p></div>
+      <div class="card"><div class="status warn">Device check pending</div><h3>P0 vertical slice</h3><p>Explicit remote-send consent, OpenAI-compatible transport, v0.1.0 backup import, and UniFFI bridge are implemented; device round-trip is not yet verified.</p></div>
       <div class="card"><div class="status bad">Unavailable</div><h3>Not claimed yet</h3><p>Local llama.cpp/BitNet inference, P2P/Hyper distribution, real-money economy, and full P1-P3 surface.</p></div>
     </section>
 
@@ -48,7 +48,7 @@
 
     <section class="section">
       <h2>For v0.1.0 users</h2>
-      <p class="lead" style="font-size:16px">Union v0.1.0 remains available in the archived legacy repo. v0.2.0 is a native rebuild and will provide a documented migration/import path for v0.1.0 backups before claiming parity.</p>
+      <p class="lead" style="font-size:16px">Union v0.1.0 remains available in the archived legacy repo. The v0.2.0 app can locally decrypt a <code>union.backup.v1</code> recovery backup, inspect it with the Rust core, and import records plus identity/keyring after an explicit user choice. Full domain parity is not claimed.</p>
       <a class="btn ghost" href="https://github.com/OriginLabs1/Union">Legacy v0.1.0 archive</a>
     </section>
 
