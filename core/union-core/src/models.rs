@@ -88,12 +88,7 @@ pub fn default_catalog() -> Vec<ModelProfile> {
             lifecycle: LifecycleState::Activated,
             evidence: EvidenceStatus::Implemented,
             capabilities: ModelCapabilities {
-                chat: true,
-                streaming: false,
-                tools: false,
-                vision: false,
-                local: true,
-                offline: true,
+                chat: true, streaming: false, tools: false, vision: false, local: true, offline: true,
             },
             privacy: ModelPrivacy {
                 sends_user_text: false,
@@ -110,18 +105,12 @@ pub fn default_catalog() -> Vec<ModelProfile> {
             lifecycle: LifecycleState::Catalog,
             evidence: EvidenceStatus::Experimental,
             capabilities: ModelCapabilities {
-                chat: true,
-                streaming: false,
-                tools: false,
-                vision: false,
-                local: false,
-                offline: false,
+                chat: true, streaming: false, tools: false, vision: false, local: false, offline: false,
             },
             privacy: ModelPrivacy {
                 sends_user_text: true,
                 destination: "user-configured URL".to_string(),
-                disclosure: "Sends prompt/context to configured endpoint. Provider behavior may be unknown."
-                    .to_string(),
+                disclosure: "Sends prompt/context to configured endpoint only when you use it. Provider behavior may be unknown.".to_string(),
             },
         },
         ModelProfile {
@@ -133,17 +122,12 @@ pub fn default_catalog() -> Vec<ModelProfile> {
             lifecycle: LifecycleState::Unavailable,
             evidence: EvidenceStatus::Unavailable,
             capabilities: ModelCapabilities {
-                chat: true,
-                streaming: false,
-                tools: false,
-                vision: false,
-                local: true,
-                offline: true,
+                chat: true, streaming: false, tools: false, vision: false, local: true, offline: true,
             },
             privacy: ModelPrivacy {
                 sends_user_text: false,
                 destination: "device".to_string(),
-                disclosure: "Local runtime not integrated in this build.".to_string(),
+                disclosure: "Local runtime not integrated in this build. No fake download/install.".to_string(),
             },
         },
     ]
@@ -152,6 +136,10 @@ pub fn default_catalog() -> Vec<ModelProfile> {
 pub fn can_activate(profile: &ModelProfile) -> bool {
     !matches!(profile.lifecycle, LifecycleState::Unavailable)
         && !matches!(profile.evidence, EvidenceStatus::Unavailable)
+}
+
+pub fn catalog_json() -> String {
+    serde_json::to_string(&default_catalog()).unwrap_or_else(|_| "[]".to_string())
 }
 
 #[cfg(test)]
@@ -164,9 +152,15 @@ mod tests {
         let guide = catalog.iter().find(|p| p.id == "union.on-device-guide").unwrap();
         assert_eq!(guide.evidence, EvidenceStatus::Implemented);
         assert!(can_activate(guide));
-
         let local = catalog.iter().find(|p| p.id == "local.llama-cpp").unwrap();
         assert_eq!(local.evidence, EvidenceStatus::Unavailable);
         assert!(!can_activate(local));
+    }
+
+    #[test]
+    fn catalog_json_roundtrip() {
+        let json = catalog_json();
+        let parsed: Vec<ModelProfile> = serde_json::from_str(&json).unwrap();
+        assert_eq!(parsed.len(), 3);
     }
 }
