@@ -1,0 +1,69 @@
+name: Release Android
+
+on:
+  push:
+    tags:
+      - 'v0.2.0-*'
+  workflow_dispatch:
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install Android SDK components
+        run: |
+          yes | ${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager --licenses || true
+          ${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+      - name: Install cargo-ndk
+        run: cargo install cargo-ndk --version 3.5.4 --locked || cargo install cargo-ndk --version 3.5.4
+      - name: Build Rust Android libs
+        run: |
+          export ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018
+          cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -o app/src/main/jniLibs build -p union-core --release
+      - name: Generate UniFFI Kotlin bindings
+        run: |
+          cargo build -p union-core --release
+          cargo run -p union-core --features uniffi/cli --bin uniffi-bindgen generate --library target/release/libunion_core.so --language kotlin --out-dir app/src/main/java
+      - name: Assemble debug APK
+        run: gradle :app:assembleDebug --stacktrace
+      - name: Package release artifact
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME:-manual-${GITHUB_SHA::7}}"
+          OUT="union-${TAG}-android-debug.apk"
+          cp app/build/outputs/apk/debug/app-debug.apk "$OUT"
+          sha256sum "$OUT" > SHA256SUMS
+          cat SHA256SUMS
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: union-android-debug
+          path: |
+            union-*-android-debug.apk
+            SHA256SUMS
+      - name: Publish GitHub pre-release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          prerelease: true
+          files: |
+            union-*-android-debug.apk
+            SHA256SUMS
+          body: |
+            Union v0.2.0 Android debug pre-release.
+            
+            Truthful status: local-first native shell, Rust core catalog, v0.1.0 backup inspect/import-report, Android Keystore identity vault prototype, truthful model manager/chat shell. Local llama.cpp/BitNet runtime, full remote model send, P2P, and real-money economy are unavailable/not claimed.
