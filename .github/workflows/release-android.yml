@@ -59,26 +59,28 @@ jobs:
           UNION_KEY_ALIAS: ${{ secrets.UNION_KEY_ALIAS }}
           UNION_KEY_PASSWORD: ${{ secrets.UNION_KEY_PASSWORD }}
         run: gradle :app:assembleRelease --stacktrace
-      - name: Package release artifact
+      - name: Package release artifacts
         run: |
           set -euo pipefail
           TAG="${GITHUB_REF_NAME:-manual-${GITHUB_SHA::7}}"
           if [ -f app/build/outputs/apk/release/app-release.apk ]; then
-            APK=app/build/outputs/apk/release/app-release.apk
-            OUT="union-${TAG}-android-release.apk"
-          else
-            APK=app/build/outputs/apk/debug/app-debug.apk
-            OUT="union-${TAG}-android-debug.apk"
+            cp app/build/outputs/apk/release/app-release.apk "union-${TAG}-android-release.apk"
+            # Stable name for https://github.com/OriginLabs1/Union-project/releases/latest/download/union-android-release.apk
+            cp app/build/outputs/apk/release/app-release.apk union-android-release.apk
           fi
-          cp "$APK" "$OUT"
-          sha256sum "$OUT" > SHA256SUMS
+          cp app/build/outputs/apk/debug/app-debug.apk "union-${TAG}-android-debug.apk"
+          {
+            sha256sum union-*-android-*.apk
+            if [ -f union-android-release.apk ]; then sha256sum union-android-release.apk; fi
+          } > SHA256SUMS
           cat SHA256SUMS
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: union-android-debug
+          name: union-android-apks
           path: |
-            union-*-android-debug.apk
+            union-*-android-*.apk
+            union-android-release.apk
             SHA256SUMS
       - name: Publish GitHub pre-release
         if: startsWith(github.ref, 'refs/tags/')
@@ -86,13 +88,21 @@ jobs:
         with:
           prerelease: true
           files: |
-            union-*-android-debug.apk
+            union-*-android-*.apk
+            union-android-release.apk
             SHA256SUMS
           body: |
-            Union v0.2.0 Android pre-release. The attached APK is release-signed when signing secrets are configured; otherwise it is a debug build and is named accordingly.
+            Union v0.2.0 Android pre-release.
+
+            ## Download
+            - **Signed release APK:** `union-${{ github.ref_name }}-android-release.apk` (preferred; signed with the generated upload key).
+            - Debug APK: `union-${{ github.ref_name }}-android-debug.apk` (fallback for verification).
+            - Verify with `sha256sum -c SHA256SUMS`.
+
+            The signed APK is release-signed with a CI-managed upload key. It is not store-verified; preserving the signing key is required for updates.
 
             Verified by Rust tests: truthful catalog and lifecycle/agent-loop contracts, conservative device-memory gate, identity/keyring consistency validation. Compile-verified: Compose shell, SQLite records/provenance, Keystore-encrypted identity/keyring/API key, v0.1.0 backup import, explicit per-message external-send consent, basic OpenAI-compatible HTTP transport.
 
             Also included: real on-device llama.cpp GGUF inference (arm64-v8a, CPU/NEON, MIT b9878 AAR) with import, SHA-256 check, Rust memory gate, activation, chat, and removal. It is Experimental until a device run passes.
 
-            No account, mandatory server, or relay/Cloudflare relay dependency. BitNet.cpp, UniFFI device round-trip verification, P2P/Hyper distribution, signed production release, and real-money economy are unavailable or pending — not claimed.
+            No account, mandatory server, or relay/Cloudflare relay dependency. BitNet.cpp, UniFFI device round-trip verification, P2P/Hyper distribution, store submission/device matrix, and real-money economy are unavailable or pending — not claimed.
