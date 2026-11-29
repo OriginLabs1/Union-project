@@ -1,24 +1,29 @@
 package net.cculture.union
 
 import org.json.JSONArray
+import uniffi.union_core.canActivateModel
+import uniffi.union_core.coreStatus
+import uniffi.union_core.modelCatalogJson
 
 object UnionCoreBridge {
-    init {
-        // Will be loaded when Rust JNI lib is bundled. Fallback keeps UI truthful.
-        runCatching { System.loadLibrary("union_core") }
+    private val nativeReady: Boolean = runCatching {
+        System.loadLibrary("union_core")
+        coreStatus() // verify UniFFI/JNA path
+        true
+    }.getOrDefault(false)
+
+    fun isNativeReady(): Boolean = nativeReady
+
+    fun coreStatusJson(): String = runCatching {
+        val s = coreStatus()
+        """{"version":"${s.version}","rust_core":${s.rustCore},"model_catalog_count":${s.modelCatalogCount}}"""
+    }.getOrElse {
+        """{"version":"0.2.0-dev","rust_core":false,"model_catalog_count":3,"error":"fallback"}"""
     }
 
-    private external fun nativeCoreStatusJson(): String
-    private external fun nativeModelCatalogJson(): String
-    private external fun nativeCanActivateModel(id: String): Boolean
+    fun modelCatalogJson(): String = runCatching { modelCatalogJson() }.getOrElse { FALLBACK_CATALOG }
 
-    fun coreStatusJson(): String = runCatching { nativeCoreStatusJson() }.getOrElse {
-        """{"version":"0.2.0-dev","rust_core":false,"model_catalog_count":3}"""
-    }
-
-    fun modelCatalogJson(): String = runCatching { nativeModelCatalogJson() }.getOrElse { FALLBACK_CATALOG }
-
-    fun canActivateModel(id: String): Boolean = runCatching { nativeCanActivateModel(id) }.getOrElse {
+    fun canActivateModel(id: String): Boolean = runCatching { canActivateModel(id) }.getOrElse {
         id != "local.llama-cpp"
     }
 
