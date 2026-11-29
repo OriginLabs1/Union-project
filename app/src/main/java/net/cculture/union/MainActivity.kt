@@ -1,6 +1,8 @@
 package net.cculture.union
 
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -180,13 +182,25 @@ fun AiScreen(models: List<ModelUi>) {
         messages = messages + ("user" to text)
         chatInput = ""
         if (m.id == "remote.openai-compatible") {
-            if (endpoint.isBlank() || !endpoint.startsWith("http")) {
+            if (endpoint.isBlank() || !(endpoint.startsWith("https://") || endpoint.startsWith("http://"))) {
                 messages = messages + ("assistant" to "Remote send blocked: set a valid http(s) endpoint. No data was sent.")
                 provenance = provenance + ProvenanceEntry(kind = "send_blocked", modelId = m.id, evidence = m.evidence, detail = "Missing/invalid endpoint; prevented network send.")
                 return
             }
-            messages = messages + ("assistant" to "Pre-send disclosure: this will send your message to ${endpoint}. Remote send is not wired in this build; no data was sent.")
-            provenance = provenance + ProvenanceEntry(kind = "send_blocked", modelId = m.id, evidence = m.evidence, detail = "Disclosure shown; remote transport not wired in this build.")
+            provenance = provenance + ProvenanceEntry(kind = "pre_send_disclosure", modelId = m.id, evidence = m.evidence, detail = "User initiated send to $endpoint; prompt will leave device only for this request.")
+            messages = messages + ("assistant" to "Sending to configured endpoint after explicit user action: $endpoint")
+            Thread {
+                val result = RemoteModelClient.sendChat(endpoint.trim(), "gpt-3.5-turbo", text)
+                (ctx as? ComponentActivity)?.runOnUiThread {
+                    if (result.ok) {
+                        messages = messages + ("assistant" to result.text)
+                        provenance = provenance + ProvenanceEntry(kind = "remote_response", modelId = m.id, evidence = m.evidence, detail = "Remote response received (${result.detail}) from $endpoint")
+                    } else {
+                        messages = messages + ("assistant" to result.text)
+                        provenance = provenance + ProvenanceEntry(kind = "remote_error", modelId = m.id, evidence = m.evidence, detail = "${result.detail} at $endpoint")
+                    }
+                }
+            }.start()
             return
         }
         val reply = if (m.id == "union.on-device-guide") {
