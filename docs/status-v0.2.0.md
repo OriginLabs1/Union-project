@@ -2,23 +2,40 @@
 
 **Date:** 2026-11-29
 
-## Completed
+## Canonical direction
 
-- **Repository direction**: `OriginLabs1/Union` archived read-only; `OriginLabs1/Union-project` is active v0.2.0 target.
-- **Scaffold pushed**: Rust workspace + Compose Android app + docs + CI.
-- **Rust core verified**: `cargo test -p union-core` passes (2 tests). Exports model catalog/status and activation guard via UniFFI.
-- **UI foundation**: Native Compose Home/AI/You shell with truthful model evidence labels and unavailable-state handling.
+- **Blueprint v0.2.0 (Mobile Edition)** added: `docs/blueprint-v0.2.0-mobile.md`.
+- **No mandatory server/account** for core mobile app; **no relay/Cloudflare relay dependency**.
+- GPUI Kit is primary UI target per blueprint; **Compose+Kotlin + Rust core via UniFFI is the active pre-committed fallback** until Android GPUI spike passes (see `docs/spike-gate-v0.2.0.md`).
 
-## In progress / blocked
+## Completed / verified
 
-- **Android assembleDebug in this aarch64 proot env**: blocked by Gradle/Kotlin daemon crashes under memory pressure after fixing TLS and x86_64 aapt2. Config hardened (`--no-daemon`, low heap, single worker, in-process Kotlin). Needs CI or higher-memory local run for confirmation.
-- **Rust->Android packaging**: UniFFI exports exist in Rust, but Android JNI lib/bindings packaging is not complete.
-- **P0 vertical slice**: v0.1.0 backup import, identity vault, model manager config/activation, truthful AI chat shell, provenance.
+- `OriginLabs1/Union` archived read-only; `OriginLabs1/Union-project` active.
+- Rust core tests pass (`cargo test -p union-core`, 2 passed).
+- Truthful model catalog/status exports via Rust core; unavailable models cannot be activated.
+- Android Compose shell (Home/AI/You) with evidence/runtime/disclosure labels.
+- Android Keystore identity vault prototype (create/clear).
+- v0.1.0 `union.backup.v1` decrypt + import report (schema/identity/keyring/record count).
+- Model activation persistence and truthful chat shell: deterministic on-device Union Guide; remote send blocked/not wired; unavailable models blocked.
+- Android debug pre-release published: `v0.2.0-alpha.1` with APK + SHA256SUMS.
+- `union.cculture.net` live HTTP 200 with truthful v0.2.0 development-preview content.
+
+## In progress / not verified
+
+- GPUI Kit Android GPU spike: **Unknown**.
+- llama.cpp/BitNet on-device runtime: **Unavailable**.
+- UniFFI Rust↔Kotlin round-trip on Android 8 device/emulator: **Runtime verification pending**.
+- Full v0.1.0 backup merge/replace into persistent record DB: **Incomplete**.
+- Real OpenAI-compatible remote call with explicit pre-send disclosure + per-message provenance: **Incomplete**.
+- Signed production release keystore pipeline: **Incomplete**.
+
+## Unavailable / not claimed
+
+- Local llama.cpp/BitNet inference.
+- P2P/Hyper distribution.
+- Real-money economy.
+- F-Droid/Play submission.
 
 ## Truth labels
 
-- Local llama.cpp/BitNet runtime: **Unavailable**.
-- Remote OpenAI-compatible endpoint: **Experimental** (only when explicitly configured).
-- On-device deterministic guide: **Implemented** (limited, no model weights).
-- P2P/Hyper distribution: **Unavailable**.
-- Real-money economy: **Unavailable/Test mode records only**.
+All capabilities must be labeled Constitutional / Required / Implemented / Verified / Experimental / Unavailable / Unknown. No simulated capabilities.

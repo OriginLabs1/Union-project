@@ -2,11 +2,13 @@ uniffi::setup_scaffolding!();
 
 pub mod import;
 pub mod models;
+pub mod provenance;
 
 use serde::{Deserialize, Serialize};
 
 pub use import::*;
 pub use models::*;
+pub use provenance::*;
 
 #[derive(Debug, Clone, Serialize, Deserialize, uniffi::Record)]
 pub struct CoreStatus {
