@@ -1,0 +1,25 @@
+# OS/editor
+.DS_Store
+.idea/
+.vscode/
+*.iml
+
+# Android/Gradle
+.gradle/
+local.properties
+**/build/
+**/.cxx/
+captures/
+.externalNativeBuild/
+*.keystore
+*.jks
+*.p12
+keystore.properties
+
+# Rust
+target/
+**/*.rs.bk
+
+# Generated
+dist/
+.tmp/

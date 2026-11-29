@@ -1,1 +1,28 @@
-# Union-app
+# Union
+
+Union is a local-first, community-centered, mobile-first environment for communication, relationships, discovery, learning, experiences, intelligence, and meaningful participation.
+
+**v0.2.0 direction (in active development):**
+
+- **Android-first native app**: Kotlin + Jetpack Compose UI.
+- **Rust core**: portable Union domain engine (identity, records, crypto, trust, model/provider contracts, provenance).
+- **Model freedom**: truthful model/provider/runtime identity, lifecycle, and availability. No simulated capabilities.
+- **Local-first by default**: records and keys stay on-device; network use is explicit, consented, and disclosed.
+- **Honest distribution**: signed APKs via GitHub Releases; other channels only when actually ready.
+
+## Status
+
+This repository is the v0.2.0 rebuild target. The v0.1.0 web/PWA baseline lives in `OriginLabs1/Union` for historical reference.
+
+Status labels used in docs: **Constitutional / Required / Implemented / Verified / Experimental / Unavailable / Unknown**.
+
+## Docs
+
+- [`docs/blueprint-v0.2.0-gap-analysis.md`](docs/blueprint-v0.2.0-gap-analysis.md)
+- [`docs/v0.2.0-plan.md`](docs/v0.2.0-plan.md)
+- [`docs/architecture-v0.2.0.md`](docs/architecture-v0.2.0.md)
+- [`docs/ui-redesign-v0.2.0.md`](docs/ui-redesign-v0.2.0.md)
+
+## License
+
+AGPL-3.0-only. See [`LICENSE`](LICENSE).
