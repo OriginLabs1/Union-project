@@ -39,7 +39,8 @@
 - UniFFI Rust↔Kotlin round-trip on an Android 8+ device/emulator: **Runtime verification pending** (compile/link path only; no `adb` device is exposed in this environment).
 - Full v0.1.0 domain semantic restore (rooms, courses, experiences, events, pages) beyond records/identity/keyring: **Partial**.
 - Signed release APK pipeline: **Implemented** with a generated upload key stored outside the repo and GitHub Actions secrets for CI release signing. It is release-signed but not store-verified; the signing key must be preserved for updates.
-- Play/F-Droid submission, device matrix, P2P/Hyper/Pear distribution: **Incomplete / Unavailable**.
+- Play/F-Droid submission and device matrix: **Incomplete / Unavailable**.
+- Peer-to-peer sync: **Implemented / Experimental** using iroh 1.5 (QUIC + TLS, direct addresses, no mandatory relay). Rust core provides `p2p_start_json`, `p2p_ticket_json`, `p2p_send_json`, `p2p_receive_json`; the You screen can share/receive local records with provenance. Hyper/HyperDHT specifically remains **Unavailable**; iroh is the chosen replacement. Device-to-device runtime verification is pending.
 
 ## Unavailable / not claimed
 

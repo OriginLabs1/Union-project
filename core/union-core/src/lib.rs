@@ -5,6 +5,7 @@ pub mod import;
 pub mod inference;
 pub mod lifecycle;
 pub mod models;
+pub mod p2p;
 pub mod provenance;
 pub mod storage;
 
@@ -15,6 +16,7 @@ pub use import::*;
 pub use inference::*;
 pub use lifecycle::*;
 pub use models::*;
+pub use p2p::*;
 pub use provenance::*;
 pub use storage::*;
 

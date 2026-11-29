@@ -729,6 +729,14 @@ internal interface UniffiForeignFutureCompleteVoid : com.sun.jna.Callback {
 
 
 
+
+
+
+
+
+
+
+
 // For large crates we prevent `MethodTooLargeException` (see #2340)
 // N.B. the name of the extension is very misleading, since it is 
 // rather `InterfaceTooLargeException`, caused by too many methods 
@@ -759,6 +767,14 @@ fun uniffi_union_core_checksum_func_inspect_backup_payload(
 fun uniffi_union_core_checksum_func_model_catalog_json(
 ): Short
 fun uniffi_union_core_checksum_func_model_lifecycle_contract_json(
+): Short
+fun uniffi_union_core_checksum_func_p2p_receive_json(
+): Short
+fun uniffi_union_core_checksum_func_p2p_send_json(
+): Short
+fun uniffi_union_core_checksum_func_p2p_start_json(
+): Short
+fun uniffi_union_core_checksum_func_p2p_ticket_json(
 ): Short
 fun uniffi_union_core_checksum_func_validate_identity_keyring_json(
 ): Short
@@ -822,6 +838,14 @@ fun uniffi_union_core_fn_func_inspect_backup_payload(`payloadJson`: RustBuffer.B
 fun uniffi_union_core_fn_func_model_catalog_json(uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
 fun uniffi_union_core_fn_func_model_lifecycle_contract_json(uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_union_core_fn_func_p2p_receive_json(`timeoutMs`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_union_core_fn_func_p2p_send_json(`ticketJson`: RustBuffer.ByValue,`payloadB64`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_union_core_fn_func_p2p_start_json(uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_union_core_fn_func_p2p_ticket_json(uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
 fun uniffi_union_core_fn_func_validate_identity_keyring_json(`identityJson`: RustBuffer.ByValue,`keyringJson`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): Byte
@@ -975,6 +999,18 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_union_core_checksum_func_model_lifecycle_contract_json() != 20773.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_union_core_checksum_func_p2p_receive_json() != 19615.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_union_core_checksum_func_p2p_send_json() != 38380.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_union_core_checksum_func_p2p_start_json() != 55470.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_union_core_checksum_func_p2p_ticket_json() != 39985.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_union_core_checksum_func_validate_identity_keyring_json() != 36470.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1077,6 +1113,29 @@ public object FfiConverterUInt: FfiConverter<UInt, Int> {
 
     override fun write(value: UInt, buf: ByteBuffer) {
         buf.putInt(value.toInt())
+    }
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterULong: FfiConverter<ULong, Long> {
+    override fun lift(value: Long): ULong {
+        return value.toULong()
+    }
+
+    override fun read(buf: ByteBuffer): ULong {
+        return lift(buf.getLong())
+    }
+
+    override fun lower(value: ULong): Long {
+        return value.toLong()
+    }
+
+    override fun allocationSize(value: ULong) = 8UL
+
+    override fun write(value: ULong, buf: ByteBuffer) {
+        buf.putLong(value.toLong())
     }
 }
 
@@ -1341,6 +1400,54 @@ public object FfiConverterOptionalString: FfiConverterRustBuffer<kotlin.String?>
             return FfiConverterString.lift(
     uniffiRustCall() { _status ->
     UniffiLib.INSTANCE.uniffi_union_core_fn_func_model_lifecycle_contract_json(
+        _status)
+}
+    )
+    }
+    
+
+        /**
+         * Wait up to `timeout_ms` for one inbound payload. Returns base64 in JSON.
+         */ fun `p2pReceiveJson`(`timeoutMs`: kotlin.ULong): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_union_core_fn_func_p2p_receive_json(
+        FfiConverterULong.lower(`timeoutMs`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Send a base64 payload to a peer using its JSON endpoint ticket.
+         */ fun `p2pSendJson`(`ticketJson`: kotlin.String, `payloadB64`: kotlin.String): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_union_core_fn_func_p2p_send_json(
+        FfiConverterString.lower(`ticketJson`),FfiConverterString.lower(`payloadB64`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Start the encrypted endpoint and return its dialable ticket as JSON.
+         */ fun `p2pStartJson`(): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_union_core_fn_func_p2p_start_json(
+        _status)
+}
+    )
+    }
+    
+
+        /**
+         * Current endpoint ticket, or an error if it has not been started.
+         */ fun `p2pTicketJson`(): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_union_core_fn_func_p2p_ticket_json(
         _status)
 }
     )

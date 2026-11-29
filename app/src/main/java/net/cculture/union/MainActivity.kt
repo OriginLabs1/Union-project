@@ -2,6 +2,7 @@ package net.cculture.union
 
 import android.os.Build
 import android.os.Bundle
+import android.util.Base64
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -34,6 +35,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import java.nio.charset.StandardCharsets
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -567,6 +569,12 @@ fun YouScreen() {
     var hasKeyring by remember { mutableStateOf(Vault.hasKeyring(ctx)) }
     var audit by remember { mutableStateOf(ProvenanceLedger.recent(ctx, 12)) }
     var recordCount by remember { mutableStateOf(RecordStore.loadAll(ctx).size) }
+    val p2pScope = rememberCoroutineScope()
+    var p2pStatus by remember { mutableStateOf("Not started") }
+    var ownTicket by remember { mutableStateOf("") }
+    var peerTicket by remember { mutableStateOf("") }
+    var p2pPayload by remember { mutableStateOf("") }
+    var p2pBusy by remember { mutableStateOf(false) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             val text = ctx.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
@@ -652,7 +660,70 @@ fun YouScreen() {
                 }
             }
         }
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant), shape = RoundedCornerShape(24.dp)) {
+                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Peer-to-peer sync (iroh)", fontWeight = FontWeight.SemiBold)
+                    Text("Encrypted QUIC over direct addresses. No account, mandatory server, or relay. Exchange tickets explicitly with a trusted peer.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(p2pStatus, fontSize = 13.sp, color = Color(0xFFF4C77A))
+                    if (ownTicket.isNotBlank()) Text("Your ticket: ${ownTicket.take(90)}…", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = {
+                            p2pBusy = true
+                            p2pScope.launch(Dispatchers.IO) {
+                                val r = runCatching { JSONObject(UnionCoreBridge.p2pStart()) }.getOrElse { JSONObject() }
+                                val ok = r.optBoolean("ok")
+                                p2pStatus = if (ok) "Active · ${r.optString("node_id")}" else "Start failed: ${r.optString("error", "unknown error")}"
+                                ownTicket = if (ok) r.optJSONObject("endpoint_addr")?.toString() ?: "" else ""
+                                p2pBusy = false
+                            }
+                        }, enabled = !p2pBusy, modifier = Modifier.weight(1f)) { Text("Start") }
+                        OutlinedButton(onClick = {
+                            val arr = JSONArray()
+                            RecordStore.loadAll(ctx).forEach { rec ->
+                                arr.put(JSONObject().put("id", rec.id).put("type", rec.kind).put("payload", rec.payload).put("updatedAt", rec.updatedAtMs))
+                            }
+                            p2pPayload = JSONObject().put("schema", "union.p2p.v1").put("records", arr).toString()
+                            p2pStatus = "Prepared ${arr.length()} records for sharing"
+                        }, modifier = Modifier.weight(1f)) { Text("Share records") }
+                    }
+                    OutlinedTextField(value = peerTicket, onValueChange = { peerTicket = it }, label = { Text("Peer endpoint ticket (JSON)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(value = p2pPayload, onValueChange = { p2pPayload = it }, label = { Text("Payload (JSON)") }, modifier = Modifier.fillMaxWidth())
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = {
+                            p2pBusy = true
+                            p2pScope.launch(Dispatchers.IO) {
+                                val b64 = Base64.encodeToString(p2pPayload.toByteArray(StandardCharsets.UTF_8), Base64.NO_WRAP)
+                                val r = runCatching { JSONObject(UnionCoreBridge.p2pSend(peerTicket.trim(), b64)) }.getOrElse { JSONObject() }
+                                p2pStatus = if (r.optBoolean("ok")) "Sent ${r.optInt("bytes")} bytes" else "Send failed: ${r.optString("error", "unknown error")}"
+                                p2pBusy = false
+                            }
+                        }, enabled = !p2pBusy && peerTicket.isNotBlank() && p2pPayload.isNotBlank(), modifier = Modifier.weight(1f)) { Text("Send") }
+                        OutlinedButton(onClick = {
+                            p2pBusy = true
+                            p2pScope.launch(Dispatchers.IO) {
+                                val r = runCatching { JSONObject(UnionCoreBridge.p2pReceive(60000u)) }.getOrElse { JSONObject() }
+                                if (r.optBoolean("ok")) {
+                                    val raw = String(Base64.decode(r.optString("payload_b64"), Base64.NO_WRAP), StandardCharsets.UTF_8)
+                                    val obj = runCatching { JSONObject(raw) }.getOrElse { JSONObject() }
+                                    val records = obj.optJSONArray("records") ?: JSONArray()
+                                    val backup = JSONObject().put("schema", "union.backup.v1").put("records", records).toString()
+                                    val applied = RecordStore.importBackupPayload(ctx, backup, false)
+                                    p2pPayload = raw
+                                    recordCount = RecordStore.loadAll(ctx).size
+                                    audit = ProvenanceLedger.recent(ctx, 12)
+                                    p2pStatus = "Received from ${r.optString("peer")} · ${applied.message}"
+                                } else {
+                                    p2pStatus = "Receive failed: ${r.optString("error", "unknown error")}"
+                                }
+                                p2pBusy = false
+                            }
+                        }, enabled = !p2pBusy, modifier = Modifier.weight(1f)) { Text("Receive (60s)") }
+                    }
+                    if (p2pBusy) CircularProgressIndicator(Modifier.height(20.dp))
+                }
+            }
+        }
         item { ActionCard("Economy", "Activation, reactivation, Joy/Giving records. Test mode must be explicit.", "Planned") }
-        item { ActionCard("Operations", "Audit, provenance, storage, diagnostics, peer sync status.", "Partial") }
     }
 }

@@ -8,6 +8,10 @@ import uniffi.union_core.inferenceGateJson
 import uniffi.union_core.inspectBackupPayload as rustInspectBackupPayload
 import uniffi.union_core.modelCatalogJson
 import uniffi.union_core.modelLifecycleContractJson
+import uniffi.union_core.p2pReceiveJson as rustP2pReceiveJson
+import uniffi.union_core.p2pSendJson as rustP2pSendJson
+import uniffi.union_core.p2pStartJson as rustP2pStartJson
+import uniffi.union_core.p2pTicketJson as rustP2pTicketJson
 import uniffi.union_core.validateIdentityKeyringJson
 
 data class CoreBackupInspection(
@@ -51,6 +55,20 @@ object UnionCoreBridge {
 
     fun validateIdentityKeyring(identityJson: String, keyringJson: String): Boolean =
         runCatching { validateIdentityKeyringJson(identityJson, keyringJson) }.getOrDefault(false)
+
+    fun p2pStart(): String = runCatching { rustP2pStartJson() }
+        .getOrElse { """{"ok":false,"error":"Rust P2P unavailable"}""" }
+
+    fun p2pTicket(): String = runCatching { rustP2pTicketJson() }
+        .getOrElse { """{"ok":false,"error":"Rust P2P unavailable"}""" }
+
+    fun p2pSend(ticketJson: String, payloadB64: String): String = runCatching {
+        rustP2pSendJson(ticketJson, payloadB64)
+    }.getOrElse { """{"ok":false,"error":"Rust P2P unavailable"}""" }
+
+    fun p2pReceive(timeoutMs: ULong): String = runCatching {
+        rustP2pReceiveJson(timeoutMs)
+    }.getOrElse { """{"ok":false,"error":"Rust P2P unavailable"}""" }
 
     fun inspectBackupPayload(payloadJson: String): CoreBackupInspection? = runCatching {
         val r = rustInspectBackupPayload(payloadJson)

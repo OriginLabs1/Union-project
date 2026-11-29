@@ -19,6 +19,9 @@ serde_json.workspace = true
 thiserror.workspace = true
 uuid.workspace = true
 uniffi = { version = "0.29", features = ["cli"] }
+iroh = { version = "1.5.0", default-features = false, features = ["tls-ring"] }
+tokio = { version = "1", features = ["rt-multi-thread", "time", "io-util", "sync"] }
+base64 = "0.22"
 
 [build-dependencies]
 uniffi = { version = "0.29", features = ["build"] }
