@@ -104,7 +104,7 @@ fun HomeScreen(models: List<ModelUi>) {
             Spacer(Modifier.height(8.dp))
             Text("One connected\nenvironment.", fontSize = 38.sp, lineHeight = 42.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(10.dp))
-            Text("Local-first. Truthful. Native.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Peer-powered. Truthful. Native.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         item { StatusCard(models, native) }
         item { SectionTitle("What matters now") }
@@ -297,6 +297,6 @@ fun YouScreen() {
             }
         }
         item { ActionCard("Economy", "Activation, reactivation, Joy/Giving records. Test mode must be explicit.", "Planned") }
-        item { ActionCard("Operations", "Relay, audit, provenance, storage, diagnostics.", "Planned") }
+        item { ActionCard("Operations", "Audit, provenance, storage, diagnostics, peer sync status.", "Planned") }
     }
 }

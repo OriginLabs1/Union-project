@@ -9,7 +9,7 @@
 - Deliver Union v0.2.0 as a **mobile/Android app** (GitHub Releases primary channel).
 - Use **mobile-native technologies**, not a web-app-in-webview architecture.
 - Make **Rust** a first-class part of Union: portable domain/core engine.
-- Preserve Union principles: local-first, user sovereignty, privacy/consent, truthful capabilities, no simulation.
+- Preserve Union principles: user sovereignty, privacy/consent, truthful capabilities, no simulation, no mandatory server.
 - Support migration from Union v0.1.0 backups/identity/records where feasible.
 
 ## Non-goals (v0.2.0 initial)
@@ -34,7 +34,7 @@ Union Core (Rust, crate: union-core)
   ├─ storage/: repository traits + SQLite adapter
   ├─ ai/: model registry, provider/runtime contracts, inference adapters, provenance
   ├─ trust/: audit/provenance, tool authorization, verification
-  ├─ sync/: relay/outbox transports (optional, explicit)
+  ├─ sync/: peer/device sync transports (explicit, no relay dependency)
   └─ economy/: activation/ledger records, test-mode honesty, access-mode policy
 ```
 

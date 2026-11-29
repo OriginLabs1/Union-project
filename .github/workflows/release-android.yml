@@ -66,4 +66,4 @@ jobs:
           body: |
             Union v0.2.0 Android debug pre-release.
             
-            Truthful status: local-first native shell, Rust core catalog, v0.1.0 backup inspect/import-report, Android Keystore identity vault prototype, truthful model manager/chat shell. Local llama.cpp/BitNet runtime, full remote model send, P2P, and real-money economy are unavailable/not claimed.
+            Truthful status: native Android shell, Rust core catalog, v0.1.0 backup inspect/import-report, Android Keystore identity vault prototype, truthful model manager/chat shell. No relay/Cloudflare relay dependency. Local llama.cpp/BitNet runtime, full remote model send, P2P, and real-money economy are unavailable/not claimed.

@@ -38,13 +38,13 @@ Model Manager is a first-class flow inside AI/You: profile cards show provider, 
 
 | Screen | Purpose | v0.2.0 requirement |
 |---|---|---|
-| Onboarding | Create/import identity | Clear local-first trust story; backup reminder; no dark patterns |
+| Onboarding | Create/import identity | Clear trust story: on-device keys, no mandatory server; backup reminder; no dark patterns |
 | Home | Orientation | "What matters now" card, truthful status, quick actions |
 | AI Chat | Assist + act | Model chip always visible; message provenance; approvals before consequential actions |
 | Model Manager | Genuine model freedom | Catalog/installed/active states; unavailable states explicit; remote disclosure before enable |
-| People/Messages | Consentful communication | Request/accept scopes clear; sealed/local/relay state visible |
+| People/Messages | Consentful communication | Request/accept scopes clear; sealed/local/peer state visible |
 | Economy | Stewardship | Test-mode/real-status always explicit; no fake balances/payments |
-| Settings/Operations | Control | Export/import, relay, diagnostics, permissions, audit/provenance |
+| Settings/Operations | Control | Export/import, diagnostics, permissions, audit/provenance, peer sync status |
 
 ## Component system (Compose)
 

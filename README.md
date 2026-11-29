@@ -1,13 +1,13 @@
 # Union
 
-Union is a local-first, community-centered, mobile-first environment for communication, relationships, discovery, learning, experiences, intelligence, and meaningful participation.
+Union is a community-centered, mobile-first environment for communication, relationships, discovery, learning, experiences, intelligence, and meaningful participation.
 
-**v0.2.0 direction (in active development):**
+**v0.2.0 direction (in active development, per Blueprint v0.2.0 Mobile Edition):**
 
-- **Android-first native app**: Kotlin + Jetpack Compose UI.
+- **Android-first native app**: Rust core with a native UI shell (GPUI Kit primary path; pre-committed Compose+UniFFI fallback if Android GPU spike fails).
 - **Rust core**: portable Union domain engine (identity, records, crypto, trust, model/provider contracts, provenance).
 - **Model freedom**: truthful model/provider/runtime identity, lifecycle, and availability. No simulated capabilities.
-- **Local-first by default**: records and keys stay on-device; network use is explicit, consented, and disclosed.
+- **No mandatory server/account**: core operation should not require central infrastructure; peer-powered sync is the target. No relay/Cloudflare relay dependency for the mobile app.
 - **Honest distribution**: signed APKs via GitHub Releases; other channels only when actually ready.
 
 ## Status
